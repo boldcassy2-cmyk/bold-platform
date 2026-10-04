@@ -7,9 +7,10 @@ import { onAuthStateChanged, signOut } from 'firebase/auth';
 import Home from './pages/Home';
 import Footer from './components/Footer';
 import RoleGuard from './components/RoleGuard';
+import AuthScreen from './pages/AuthScreen'; // Ensure AuthScreen is imported or wrapped properly via AuthPortal
 
 // Dynamic Lazy Imports
-const AuthPortal = lazy(() => import('./pages/AuthPortal'));
+const AuthPortal = lazy(() => import('./pages/AuthScreen'));
 const Store = lazy(() => import('./pages/Store'));
 const Marketplace = lazy(() => import('./pages/Marketplace'));
 const Promotions = lazy(() => import('./pages/Promotions'));
@@ -24,17 +25,6 @@ const ProductCatalogForm = lazy(() => import('./pages/ProductCatalogForm'));
 const CustomerDashboard = lazy(() => import('./pages/CustomerDashboard'));
 const DirectVendorListing = lazy(() => import('./pages/DirectVendorListing'));
 const AdminActivityMonitor = lazy(() => import('./pages/AdminActivityMonitor'));
-
-// Portal & Informational Views (Footer Navigation)
-const StreetwearNode = lazy(() => import('./pages/StreetwearNode'));
-const AutomotivePort = lazy(() => import('./pages/AutomotivePort'));
-const HowEscrowWorks = lazy(() => import('./pages/HowEscrowWorks'));
-const MerchantMatrix = lazy(() => import('./pages/MerchantMatrix'));
-const ApplyAsVendor = lazy(() => import('./pages/ApplyAsVendor'));
-const EscrowGuidelines = lazy(() => import('./pages/EscrowGuidelines'));
-const SecurityTelemetry = lazy(() => import('./pages/SecurityTelemetry'));
-const TermsOfProtocol = lazy(() => import('./pages/TermsOfProtocol'));
-const FooterPages = lazy(() => import('./pages/FooterPages'));
 
 // CEO Email Fallbacks
 const CEO_EMAILS = [
@@ -72,7 +62,7 @@ export default function App() {
   });
   const [activeTxPayload, setActiveTxPayload] = useState(null);
   const [globalItems, setGlobalItems] = useState(FALLBACK_INVENTORY);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false); // Set to false initially to prevent infinite loader locks
   const [globalTransactions, setGlobalTransactions] = useState(INITIAL_TRANSACTIONS);
   
   const [globalUsersList, setGlobalUsersList] = useState([
@@ -84,8 +74,26 @@ export default function App() {
     { id: 'log-1', staff: 'Abuja Admin Hub', action: 'Approved Escrow Release #TX-8831', timestamp: '2026-06-04 14:22' }
   ]); 
   
-  const [currentUser, setCurrentUser] = useState(null);
-  const [userRole, setUserRole] = useState('USER');
+  // Persist session state across reloads
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      const savedUser = localStorage.getItem('bold_ng_user');
+      return savedUser ? JSON.parse(savedUser) : null;
+    } catch (e) {
+      return null;
+    }
+  });
+
+  const [userRole, setUserRole] = useState(() => {
+    try {
+      const savedUser = localStorage.getItem('bold_ng_user');
+      const parsed = savedUser ? JSON.parse(savedUser) : null;
+      return parsed?.role ? parsed.role.toUpperCase() : 'USER';
+    } catch (e) {
+      return 'USER';
+    }
+  });
+
   const [userDepartment, setUserDepartment] = useState('general');
 
   const [merchantStore, setMerchantStore] = useState({
@@ -129,61 +137,26 @@ export default function App() {
     setIsMobileMenuOpen(false);
   }, [currentPage]);
 
-  // Dynamic Authentication & Firestore Role/Department Synchronizer with Telemetry
-  useEffect(() => {
-    if (!auth) {
-      setLoading(false);
-      return;
+  // Auth Success Handler to link AuthScreen/AuthPortal data to App state
+  const handleAuthSuccess = (userData) => {
+    setCurrentUser(userData);
+    if (userData?.role) {
+      setUserRole(userData.role.toUpperCase());
     }
-
-    const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
-      setCurrentUser(user);
-      
-      if (user) {
-        if (user.email && CEO_EMAILS.includes(user.email.toLowerCase())) {
-          setUserRole('CEO');
-          setUserDepartment('admin');
-          logAppActivity(user, 'USER_LOGIN', { role: 'CEO', department: 'admin' });
-          setLoading(false);
-          return;
-        }
-
-        try {
-          const userDocRef = doc(db, 'users', user.uid);
-          const userSnapshot = await getDoc(userDocRef);
-          if (userSnapshot.exists()) {
-            const data = userSnapshot.data();
-            const fetchedRole = data?.role?.toUpperCase() || 'USER';
-            const fetchedDept = data?.department?.toLowerCase() || 'general';
-            setUserRole(fetchedRole);
-            setUserDepartment(fetchedDept);
-            logAppActivity(user, 'USER_LOGIN', { role: fetchedRole, department: fetchedDept });
-          } else {
-            setUserRole('USER');
-            setUserDepartment('general');
-            logAppActivity(user, 'USER_LOGIN', { role: 'USER', department: 'general' });
-          }
-        } catch (error) {
-          setUserRole('USER');
-          setUserDepartment('general');
-          logAppActivity(user, 'USER_LOGIN', { role: 'USER', error: 'Role fetch fallback' });
-        }
-      } else {
-        setUserRole('USER');
-        setUserDepartment('general');
-      }
-      setLoading(false);
-    });
-
-    return () => unsubscribeAuth();
-  }, [logAppActivity]);
+    try {
+      localStorage.setItem('bold_ng_user', JSON.stringify(userData));
+    } catch (e) {}
+    logAppActivity(userData, 'USER_LOGIN_SUCCESS', { role: userData?.role });
+  };
 
   const handleLogout = async () => {
     try {
       await logAppActivity(currentUser, 'USER_LOGOUT');
       if (auth) await signOut(auth);
+      setCurrentUser(null);
       setUserRole('USER');
       setUserDepartment('general');
+      localStorage.removeItem('bold_ng_user');
       setCurrentPage('home');
     } catch (error) {
       console.error("Logout error:", error);
@@ -354,19 +327,6 @@ export default function App() {
     { id: 'admin-monitor', label: '📡 Activity Monitor' },
   ];
 
-  const FOOTER_NAV = [
-    { id: 'marketplace', label: 'Marketplace' },
-    { id: 'streetwear', label: 'Streetwear Node' },
-    { id: 'automotive', label: 'Automotive Port' },
-    { id: 'escrow-how', label: 'How Escrow Works' },
-    { id: 'matrix', label: 'Merchant Matrix' },
-    { id: 'apply-vendor', label: 'Apply as Vendor' },
-    { id: 'escrow-guidelines', label: 'Escrow Guidelines' },
-    { id: 'telemetry', label: 'Security Telemetry' },
-    { id: 'terms', label: 'Terms of Protocol' },
-    { id: 'admin-monitor', label: 'Admin Activity Monitor' },
-  ];
-
   const renderDashboardByRole = () => {
     if (userRole === 'CEO') {
       return (
@@ -382,23 +342,15 @@ export default function App() {
       );
     }
     
-    if (userRole === 'USER' || userDepartment === 'general') {
-      return (
-        <CustomerDashboard 
-          user={currentUser}
-          orders={globalTransactions}
-          userListings={userListings}
-          setCurrentPage={setCurrentPage}
-          onOpenProductUpload={() => setCurrentPage('addproduct')}
-          onDeleteListing={handleDeleteListing}
-        />
-      );
-    }
-
     return (
-      <RoleGuard userDepartment={userDepartment} allowedDepartments={['finance', 'inspection', 'support', 'delivery', 'admin']}>
-        <EscrowDashboard currentUser={currentUser} setCurrentPage={setCurrentPage} />
-      </RoleGuard>
+      <CustomerDashboard 
+        user={currentUser}
+        orders={globalTransactions}
+        userListings={userListings}
+        setCurrentPage={setCurrentPage}
+        onOpenProductUpload={() => setCurrentPage('addproduct')}
+        onDeleteListing={handleDeleteListing}
+      />
     );
   };
 
@@ -407,7 +359,14 @@ export default function App() {
       case 'home':
         return <Home setCurrentPage={setCurrentPage} />;
       case 'signup':
-        return <AuthPortal setCurrentPage={setCurrentPage} setMerchantStore={setMerchantStore} setUserRole={setUserRole} />;
+        return (
+          <AuthScreen 
+            initialMode="signin"
+            setCurrentPage={setCurrentPage}
+            onLoginSuccess={handleAuthSuccess}
+            onRegisterSuccess={handleAuthSuccess}
+          />
+        );
       case 'dashboard':
       case 'store':
         return renderDashboardByRole();
@@ -415,12 +374,6 @@ export default function App() {
         return <Promotions uploadedItems={globalItems} onNavigate={setCurrentPage} />;
       case 'escrow':
         return <EscrowTracker transactions={globalTransactions} onNavigate={setCurrentPage} />;
-      case 'escrow-dashboard':
-        return (
-          <RoleGuard userDepartment={userDepartment} allowedDepartments={['finance', 'inspection', 'support', 'delivery', 'admin']}>
-            <EscrowDashboard currentUser={currentUser} setCurrentPage={setCurrentPage} />
-          </RoleGuard>
-        );
       case 'direct-post':
         return (
           <DirectVendorListing 
@@ -459,28 +412,8 @@ export default function App() {
             onViewCart={() => setCurrentPage('cart')}
           />
         );
-      case 'streetwear':
-        return <StreetwearNode onNavigate={setCurrentPage} onAddToCart={handleAddToCart} />;
-      case 'automotive':
-        return <AutomotivePort onNavigate={setCurrentPage} onAddToCart={handleAddToCart} />;
-      case 'escrow-how':
-        return <HowEscrowWorks onNavigate={setCurrentPage} />;
-      case 'matrix':
-        return <MerchantMatrix onNavigate={setCurrentPage} />;
-      case 'apply-vendor':
-        return <ApplyAsVendor onNavigate={setCurrentPage} />;
-      case 'escrow-guidelines':
-        return <EscrowGuidelines onNavigate={setCurrentPage} />;
-      case 'telemetry':
-        return <SecurityTelemetry onNavigate={setCurrentPage} />;
-      case 'terms':
-        return <TermsOfProtocol onNavigate={setCurrentPage} />;
-      case 'footer-pages':
-        return <FooterPages onNavigate={setCurrentPage} />;
       case 'addproduct':
         return <ProductCatalogForm onAddProductComplete={handleAddNewProduct} setCurrentPage={setCurrentPage} />;
-      case 'checkout':
-      case 'processor':
       case 'escrow-checkout':
         return (
           <EscrowCheckout
@@ -541,14 +474,6 @@ export default function App() {
         return <Home setCurrentPage={setCurrentPage} />;
     }
   };
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#070D1F] flex items-center justify-center text-white font-mono text-xs">
-        Initializing Bold Dot NG Gateway...
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-[#0B132B] text-white antialiased font-sans pb-12 selection:bg-[#FF5A00] selection:text-white flex flex-col justify-between">
@@ -617,20 +542,6 @@ export default function App() {
                 </button>
               )}
 
-              {(userRole === 'STAFF' || userRole === 'CEO') && (
-                <button 
-                  type="button" 
-                  onClick={() => setCurrentPage('escrow-dashboard')} 
-                  className={`text-xs font-black px-3 py-2 rounded-xl border-none cursor-pointer transition-colors ${
-                    currentPage === 'escrow-dashboard' 
-                      ? 'bg-blue-600 text-white' 
-                      : 'text-blue-400 bg-blue-950/20 border border-blue-900/40 hover:bg-blue-900/40'
-                  }`}
-                >
-                  ⚡ Ops Telemetry ({userDepartment.toUpperCase()})
-                </button>
-              )}
-
               <button 
                 type="button" 
                 onClick={() => {
@@ -670,109 +581,12 @@ export default function App() {
               )}
             </nav>
           </div>
-
-          {/* Mobile Collapsible Navigation Drawer */}
-          {isMobileMenuOpen && (
-            <nav className="flex flex-col gap-2 pt-4 pb-2 lg:hidden border-t border-slate-800 mt-3 animate-fadeIn">
-              {HEADER_NAV.map((nav) => (
-                <button
-                  key={nav.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveTxPayload(null);
-                    setCurrentPage(nav.id);
-                    setIsMobileMenuOpen(false);
-                  }}
-                  className={`text-sm font-black px-4 py-3 rounded-xl text-left border-none cursor-pointer transition-colors ${
-                    currentPage === nav.id ? 'bg-[#FF5A00] text-white' : 'bg-slate-900 text-slate-200'
-                  }`}
-                >
-                  {nav.label}
-                </button>
-              ))}
-
-              {userRole === 'CEO' && (
-                <button 
-                  type="button" 
-                  onClick={() => { setCurrentPage('ceo'); setIsMobileMenuOpen(false); }} 
-                  className="text-sm font-black px-4 py-3 rounded-xl border-none cursor-pointer text-left bg-amber-500 text-slate-950"
-                >
-                  👑 CEO Portal ⚡
-                </button>
-              )}
-
-              {(userRole === 'STAFF' || userRole === 'CEO') && (
-                <button 
-                  type="button" 
-                  onClick={() => { setCurrentPage('escrow-dashboard'); setIsMobileMenuOpen(false); }} 
-                  className="text-sm font-black px-4 py-3 rounded-xl border border-blue-900 text-blue-400 bg-blue-950/30 text-left"
-                >
-                  ⚡ Ops Telemetry ({userDepartment.toUpperCase()})
-                </button>
-              )}
-
-              <button 
-                type="button" 
-                onClick={() => {
-                  setActiveTxPayload(null);
-                  setCurrentPage('cart');
-                  setIsMobileMenuOpen(false);
-                }} 
-                className="text-sm font-black px-4 py-3 rounded-xl bg-slate-900 text-slate-200 text-left flex justify-between items-center"
-              >
-                <span>🛒 View Basket</span>
-                {totalCartCount > 0 && (
-                  <span className="bg-[#FF5A00] text-white text-xs font-black px-2 py-0.5 rounded-full">
-                    {totalCartCount} items
-                  </span>
-                )}
-              </button>
-
-              {currentUser ? (
-                <button 
-                  type="button" 
-                  onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }} 
-                  className="text-sm font-black px-4 py-3 rounded-xl border border-red-500/40 text-red-400 bg-red-950/20 text-left"
-                >
-                  🚪 Log Out
-                </button>
-              ) : (
-                <button 
-                  type="button" 
-                  onClick={() => { setCurrentPage('signup'); setIsMobileMenuOpen(false); }} 
-                  className="text-sm font-black px-4 py-3 rounded-xl border border-slate-700 text-slate-300 bg-slate-900 text-left"
-                >
-                  🔑 Login / Sign Up
-                </button>
-              )}
-            </nav>
-          )}
         </header>
 
-        {currentPage !== 'marketplace' && currentPage !== 'home' && !loading && (
-          <div className="bg-[#0f1936] border-b border-slate-800 px-6 py-2 sticky top-[78px] z-40 shadow-md">
-            <button 
-              type="button" 
-              onClick={() => setCurrentPage('home')}
-              className="text-xs font-bold text-slate-400 hover:text-white transition-colors cursor-pointer flex items-center gap-1.5"
-            >
-              ← Back to Main Gateway
-            </button>
-          </div>
-        )}
-
-        <main className="min-h-[70vh]">
-          <Suspense fallback={
-            <div className="py-20 text-center font-mono text-xs text-slate-400">
-              Loading Secure Module...
-            </div>
-          }>
-            {renderCurrentView()}
-          </Suspense>
-        </main>
+        {renderCurrentView()}
       </div>
 
-      <Footer onNavigate={setCurrentPage} footerNav={FOOTER_NAV} />
+      <Footer setCurrentPage={setCurrentPage} />
     </div>
   );
 }

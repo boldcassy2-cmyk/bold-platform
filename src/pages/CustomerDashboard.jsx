@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db, auth } from '../firebase';
-import { signOut } from 'firebase/auth';
+import { signOut, updateProfile } from 'firebase/auth';
 
 export default function CustomerDashboard({ 
   user, 
@@ -11,11 +11,20 @@ export default function CustomerDashboard({
   onOpenProductUpload, 
   onDeleteListing,
   onRefreshListings,
-  onSignOut 
+  onSignOut,
+  onUpdateUserProfile 
 }) {
-  const displayName = user?.name || user?.fullName || (user?.email ? user.email.split('@')[0] : 'Valued Member');
+  // 👤 PROFILE STATE & METADATA (Defined FIRST to prevent ReferenceErrors)
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [profileFormData, setProfileFormData] = useState({
+    name: user?.name || user?.fullName || user?.displayName || '',
+    photoURL: user?.photoURL || ''
+  });
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+
+  const displayName = user?.name || user?.fullName || user?.displayName || (user?.email ? user.email.split('@')[0] : 'Valued Member');
   const displayEmail = user?.email || 'member@bold.ng';
-  const userPhoto = user?.photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
+  const userPhoto = user?.photoURL || profileFormData.photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
 
   const userOrders = Array.isArray(orders) ? orders : [];
   const activeOrdersCount = userOrders.filter(o => o.status !== 'Completed').length;
@@ -25,7 +34,7 @@ export default function CustomerDashboard({
   const totalListings = myListings.length;
   const totalPromoted = myListings.filter(item => item.promotionSettings?.adPlacement).length;
 
-  // Edit State
+  // Edit Listing State
   const [editingItem, setEditingItem] = useState(null);
   const [editFormData, setEditFormData] = useState({ title: '', price: '', category: '', whatsappNumber: '' });
 
@@ -75,6 +84,43 @@ export default function CustomerDashboard({
       console.error('Error signing out:', error);
       alert('Failed to log out. Please try again.');
     }
+  };
+
+  // 💾 SAVE PROFILE UPDATES (Name & Avatar Photo)
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    requireAuth(async () => {
+      setIsSavingProfile(true);
+      try {
+        const currentUser = auth.currentUser;
+        if (currentUser) {
+          await updateProfile(currentUser, {
+            displayName: profileFormData.name,
+            photoURL: profileFormData.photoURL
+          });
+        }
+
+        if (currentUser?.uid) {
+          const userDocRef = doc(db, 'users', currentUser.uid);
+          await updateDoc(userDocRef, {
+            name: profileFormData.name,
+            fullName: profileFormData.name,
+            photoURL: profileFormData.photoURL
+          }).catch(() => {});
+        }
+
+        alert('✨ Merchant profile updated successfully!');
+        setIsEditingProfile(false);
+        if (typeof onUpdateUserProfile === 'function') {
+          onUpdateUserProfile({ ...user, name: profileFormData.name, photoURL: profileFormData.photoURL });
+        }
+      } catch (error) {
+        console.error('Error updating profile:', error);
+        alert('Failed to update profile. Please try again.');
+      } finally {
+        setIsSavingProfile(false);
+      }
+    });
   };
 
   const handleOpenUpload = () => {
@@ -145,18 +191,32 @@ export default function CustomerDashboard({
     <div className="max-w-[1440px] mx-auto px-4 py-6 text-slate-100 space-y-6 pb-32 font-sans">
       
       {/* =========================================================
-          1. MERCHANT HUB TOP BANNER + LOGOUT
+          1. MERCHANT HUB TOP BANNER + PROFILE EDIT + LOGOUT
       ========================================================= */}
       <div className="bg-[#131921] border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-80 h-80 bg-[#ff9900]/10 rounded-full blur-3xl pointer-events-none"></div>
         
-        <div className="flex items-center gap-5 z-10">
-          <img 
-            src={userPhoto} 
-            alt={displayName} 
-            className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-[#ff9900] shadow-md" 
-          />
-          <div className="space-y-1">
+        <div className="flex items-center gap-5 z-10 w-full sm:w-auto">
+          <div className="relative group shrink-0">
+            <img 
+              src={userPhoto} 
+              alt={displayName} 
+              className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-[#ff9900] shadow-md" 
+            />
+            <button 
+              type="button"
+              onClick={() => {
+                setProfileFormData({ name: displayName, photoURL: user?.photoURL || '' });
+                setIsEditingProfile(true);
+              }}
+              className="absolute -bottom-1 -right-1 bg-[#ff9900] text-[#0f1111] p-1.5 rounded-lg text-[10px] font-bold shadow hover:bg-[#f7ca00] transition cursor-pointer"
+              title="Edit Profile & Avatar"
+            >
+              ✏️
+            </button>
+          </div>
+
+          <div className="space-y-1 flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#ff9900] bg-[#ff9900]/10 px-2.5 py-0.5 rounded border border-[#ff9900]/30">
                 🏢 Verified Merchant & Classified Hub
@@ -166,11 +226,11 @@ export default function CustomerDashboard({
               </span>
             </div>
             
-            <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight truncate">
               Welcome back, {displayName}!
             </h1>
             
-            <p className="text-slate-400 text-xs font-mono">
+            <p className="text-slate-400 text-xs font-mono truncate">
               {displayEmail} • Manage direct listings, WhatsApp leads, and escrow payouts.
             </p>
           </div>
@@ -178,6 +238,17 @@ export default function CustomerDashboard({
 
         {/* ACTION CONTROLS & LOGOUT BUTTON */}
         <div className="flex flex-wrap items-center gap-2.5 z-10 w-full lg:w-auto">
+          <button
+            type="button"
+            onClick={() => {
+              setProfileFormData({ name: displayName, photoURL: user?.photoURL || '' });
+              setIsEditingProfile(true);
+            }}
+            className="px-4 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl border border-slate-700 transition cursor-pointer flex items-center gap-1.5"
+          >
+            <span>👤</span> Edit Profile
+          </button>
+
           <button
             type="button"
             onClick={handleOpenStoreUpgrade}
@@ -509,7 +580,89 @@ export default function CustomerDashboard({
       </div>
 
       {/* =========================================================
-          5. PRODUCT DETAILS & DIRECT CONTACT MODAL
+          5. EDIT USER PROFILE MODAL (Name & Image Upload/URL)
+      ========================================================= */}
+      {isEditingProfile && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <form 
+            onSubmit={handleSaveProfile}
+            className="bg-[#131921] border border-slate-700 rounded-2xl max-w-md w-full p-6 text-white space-y-4 relative shadow-2xl"
+          >
+            <button 
+              type="button"
+              onClick={() => setIsEditingProfile(false)}
+              className="absolute top-4 right-4 bg-slate-800 hover:bg-slate-700 text-slate-300 w-7 h-7 rounded-full flex items-center justify-center font-bold transition cursor-pointer"
+            >
+              ✕
+            </button>
+
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-[#ff9900] bg-[#ff9900]/10 px-2.5 py-0.5 rounded border border-[#ff9900]/30 font-bold">
+                Account Settings
+              </span>
+              <h2 className="text-lg font-bold text-white pt-2">Update Merchant Profile</h2>
+              <p className="text-xs text-slate-400">Modify your display name and avatar image URL.</p>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">Full Name / Business Name</label>
+                <input 
+                  type="text" 
+                  value={profileFormData.name}
+                  onChange={(e) => setProfileFormData({...profileFormData, name: e.target.value})}
+                  required
+                  className="w-full bg-[#161f2d] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#ff9900]"
+                  placeholder="Enter your name"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">Profile Image URL (Avatar)</label>
+                <input 
+                  type="url" 
+                  value={profileFormData.photoURL}
+                  onChange={(e) => setProfileFormData({...profileFormData, photoURL: e.target.value})}
+                  className="w-full bg-[#161f2d] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#ff9900]"
+                  placeholder="https://images.unsplash.com/... or image link"
+                />
+              </div>
+
+              {profileFormData.photoURL && (
+                <div className="flex items-center gap-3 pt-2">
+                  <span className="text-xs text-slate-400">Preview:</span>
+                  <img 
+                    src={profileFormData.photoURL} 
+                    alt="Preview" 
+                    className="w-12 h-12 rounded-xl object-cover border border-[#ff9900]"
+                    onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'; }}
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="flex gap-3 pt-2">
+              <button
+                type="submit"
+                disabled={isSavingProfile}
+                className="flex-1 bg-[#ffd814] hover:bg-[#f7ca00] text-[#0f1111] font-bold py-3 rounded-xl transition shadow cursor-pointer text-xs uppercase tracking-wider disabled:opacity-50"
+              >
+                {isSavingProfile ? 'Saving Changes...' : 'Save Profile'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsEditingProfile(false)}
+                className="px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-3 rounded-xl transition cursor-pointer text-xs"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* =========================================================
+          6. PRODUCT DETAILS & DIRECT CONTACT MODAL
       ========================================================= */}
       {selectedProduct && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-xs z-50 flex items-center justify-center p-4">

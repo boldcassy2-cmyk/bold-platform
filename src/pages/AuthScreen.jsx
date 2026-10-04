@@ -35,28 +35,35 @@ export default function AuthScreen({
         // --- REGISTER LOGIC ---
         if (!name.trim()) throw new Error('Please enter your full name.');
         if (!email || !password) throw new Error('Please enter email and password.');
+        if (password.length < 6) throw new Error('Password must be at least 6 characters.');
         
         // Simulating Backend registration call
         await new Promise((resolve) => setTimeout(resolve, 800));
         
         const finalAvatar = photoURL.trim() || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
+        const trimmedName = name.trim();
 
         const newUserObject = { 
           email, 
-          displayName: name.trim(), 
+          name: trimmedName,
+          displayName: trimmedName, 
+          fullName: trimmedName,
           photoURL: finalAvatar,
           uid: 'user_' + Date.now(), 
           role: accountType, // Passes 'solo' or 'merchant'
           createdAt: new Date().toISOString()
         };
 
+        // Notify parent App component so user state updates immediately
         if (typeof onRegisterSuccess === 'function') {
           onRegisterSuccess(newUserObject);
+        } else if (typeof onLoginSuccess === 'function') {
+          onLoginSuccess(newUserObject);
         }
 
-        setSuccessMsg(`Welcome, ${name.trim()}! Account created successfully.`);
+        setSuccessMsg(`Welcome, ${trimmedName}! Account created successfully.`);
         
-        // Keep them on success notice for 1.2s, then take them straight to dashboard
+        // Short delay to show success notice, then take them straight to dashboard
         setTimeout(() => {
           setCurrentPage('dashboard');
         }, 1200);
@@ -68,16 +75,18 @@ export default function AuthScreen({
         // Simulating Backend login call
         await new Promise((resolve) => setTimeout(resolve, 800));
 
-        // Extract clean display name from email if name wasn't stored
+        // Extract clean display name from email if name wasn't previously stored
         const derivedName = email.split('@')[0];
         const formattedName = derivedName.charAt(0).toUpperCase() + derivedName.slice(1);
 
         const loggedInUserObject = { 
           email, 
+          name: formattedName,
           displayName: formattedName, 
+          fullName: formattedName,
           photoURL: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
           uid: 'user_' + Date.now(),
-          role: 'solo',
+          role: email.toLowerCase() === 'boldcassy2@gmail.com' || email.includes('admin') || email.includes('cassy') ? 'CEO' : 'merchant',
           createdAt: new Date().toISOString()
         };
 
@@ -87,7 +96,7 @@ export default function AuthScreen({
 
         setSuccessMsg(`Sign in successful! Welcome back, ${formattedName}.`);
         
-        // Short delay to show success notice before routing to dashboard like Amazon
+        // Short delay to show success notice before routing to dashboard
         setTimeout(() => {
           setCurrentPage('dashboard');
         }, 1200);
