@@ -36,7 +36,7 @@ const SOLO_CATEGORY_MAP = {
   "Auto Services & Roadside Repairs": ["Vulcanizers & Tire Services", "Auto Mechanics (Engine & Gear)", "Auto Electricians (Rewirers)", "Panel Beaters & Auto Painters", "Car Wash & Auto Detailing", "Towing & Roadside Recovery"],
   "Fashion, Tailoring & Thrift (Okirika)": ["Tailors & Bespoke Fashion Designers", "Shoemakers, Cobblers & Leatherworks", "Okirika / Thrift & Fairly Used Clothing", "Men's & Women's Ready-to-Wear", "Fabrics, Ankara, Lace & Aso-Oke", "Bags, Footwear & Wristwatches", "Bead Makers & Jewelry"],
   "Beauty, Grooming & Personal Care": ["Barbing Salons", "Hairdressers, Braiding & Wig Makers", "Makeup Artists (MUA)", "Nail & Lash Technicians", "Skincare, Cosmetics & Perfumes", "Spa, Massage & Wellness"],
-  "Education, Schools & Digital Learning": ["Crèche, Kindergarten & Nursery Schools", "Primary Schools", "Secondary Schools", "Universities, Polytechnics & Colleges", "Exam Coaching (WAEC, JAMB, NECO, IELTS)", "Home Tutors & Private Lesson Teachers", "Vocational & Skill Acquisition Centers", "Online Tutorials & Video Courses", "E-Books, PDFs & Study Guides"],
+  "Education, Schools & Digital Learning": ["Creche, Kindergarten & Nursery Schools", "Primary Schools", "Secondary Schools", "Universities, Polytechnics & Colleges", "Exam Coaching (WAEC, JAMB, NECO, IELTS)", "Home Tutors & Private Lesson Teachers", "Vocational & Skill Acquisition Centers", "Online Tutorials & Video Courses", "E-Books, PDFs & Study Guides"],
   "Food, Catering & Agriculture": ["Local Food Vendors & Bukas", "Event Caterers & Outdoor Cooking", "Bakers, Cakes, Pastries & Small Chops", "Raw Foodstuffs & Bulk Groceries", "Meat, Fish & Frozen Foods", "Poultry, Livestock & Farm Produce", "Palm Oil, Honey & Natural Spices"],
   "Electronics, Phones & Repairs": ["Mobile Phones & Accessories", "Laptops, Desktops & Printers", "Phone & Laptop Repair Technicians", "TVs, Audio & Home Theater", "Video Games & Consoles", "Smartwatches & Gadgets"],
   "Home, Cleaning & Domestic Services": ["Home & Office Furniture", "Kitchen Appliances & Utensils", "Bedding, Curtains & Interior Decor", "Generators & Power Equipment", "Laundry, Dry Cleaning & Ironing", "Home & Office Cleaning Services", "Fumigation & Pest Control"],
@@ -53,6 +53,21 @@ const CONDITION_LABELS = {
   refurbished: 'Refurbished',
   used: 'Used / Service'
 };
+
+function buildWhatsAppUrl(rawPhone, message = '') {
+  if (!rawPhone) return null;
+  let digits = String(rawPhone).replace(/\D/g, '');
+  if (digits.startsWith('0') && digits.length === 11) {
+    digits = `234${digits.slice(1)}`;
+  } else if (digits.length === 10) {
+    digits = `234${digits}`;
+  }
+  if (digits.length < 10 || digits.length > 15) {
+    return null;
+  }
+  const encodedText = message ? `?text=${encodeURIComponent(message)}` : '';
+  return `https://wa.me/${digits}${encodedText}`;
+}
 
 export default function MarketplaceLayout({
   items = [],
@@ -180,7 +195,7 @@ export default function MarketplaceLayout({
     searchQuery.trim() !== '';
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-16">
+    <div className="min-h-screen bg-slate-100 pb-16 overflow-x-hidden">
       {/* PREMIUM MIDNIGHT BLUE HEADER & SEARCH COMMAND CENTER */}
       <div className="bg-[#0B132B] text-white border-b-4 border-[#FF5A00] relative overflow-hidden">
         <div className="absolute -top-24 right-0 w-96 h-96 bg-[#FF5A00]/15 blur-[110px] rounded-full pointer-events-none" />
@@ -189,7 +204,7 @@ export default function MarketplaceLayout({
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
               <span className="inline-block text-[11px] font-black uppercase tracking-widest text-[#FF5A00] mb-1">
-                Verified Commerce • Escrow Protected
+                Verified Commerce - Escrow Protected
               </span>
               <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
                 Bold.ng Marketplace
@@ -357,14 +372,14 @@ export default function MarketplaceLayout({
                   type="button"
                   onClick={() => handleCategorySelect(cat)}
                   className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-between gap-1.5 ${
-                    showAllMobileCats ? 'whitespace-normal text-left' : 'whitespace-nowrap'
+                    showAllMobileCats ? 'text-left leading-snug' : 'whitespace-nowrap'
                   } ${
                     selectedCategory === cat
                       ? 'bg-[#0B132B] text-white shadow-md'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
-                  <span className="truncate">{cat}</span>
+                  <span>{cat}</span>
                   {count > 0 && (
                     <span
                       className={`text-[10px] font-black px-1.5 py-0.5 rounded-md shrink-0 ${
@@ -421,7 +436,7 @@ export default function MarketplaceLayout({
             {selectedLocation !== 'All' && (
               <span>
                 {' '}
-                • <strong className="text-[#0B132B]">{selectedLocation}</strong>
+- <strong className="text-[#0B132B]">{selectedLocation}</strong>
               </span>
             )}
           </p>
@@ -456,6 +471,21 @@ export default function MarketplaceLayout({
               const specStorage = s.storage || item.storage;
               const specColor = s.color || item.color;
               const conditionText = CONDITION_LABELS[item.condition] || item.condition;
+
+              const rawSellerWhatsApp =
+                item.whatsapp ||
+                item.sellerWhatsapp ||
+                item.sellerPhone ||
+                item.phone ||
+                item.sellerProfile?.whatsapp ||
+                '';
+
+              const whatsappUrl = isSolo
+                ? buildWhatsAppUrl(
+                    rawSellerWhatsApp,
+                    `Hello, I saw "${item.title}" on Bold.ng.`
+                  )
+                : null;
 
               return (
                 <article
@@ -507,7 +537,7 @@ export default function MarketplaceLayout({
                       <div className="flex items-center justify-between gap-2 text-xs font-bold mb-2">
                         <span className="uppercase tracking-wider text-[#FF5A00] truncate">
                           {item.category || 'General'}
-                          {item.subCategory ? ` • ${item.subCategory}` : ''}
+                          {item.subCategory ? ` - ${item.subCategory}` : ''}
                         </span>
                         <span className="flex items-center gap-1 text-slate-500 shrink-0 font-medium">
                           <MapPin size={13} className="text-[#FF5A00]" /> {displayLocation}
@@ -556,7 +586,7 @@ export default function MarketplaceLayout({
                           Price
                         </p>
                         <p className="text-2xl sm:text-3xl font-black text-[#0B132B] tracking-tight">
-                          ₦{Number(item.price || 0).toLocaleString('en-NG')}
+                          ?{Number(item.price || 0).toLocaleString('en-NG')}
                         </p>
                       </div>
                     </div>
@@ -571,13 +601,24 @@ export default function MarketplaceLayout({
                     </button>
 
                     {isSolo ? (
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/product/${itemId}`)}
-                        className="w-full bg-[#0B132B] hover:bg-slate-800 text-white font-black py-3.5 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-sm"
-                      >
-                        <MessageSquare size={16} className="text-[#FF5A00]" /> Contact Seller
-                      </button>
+                      whatsappUrl ? (
+                        <a
+                          href={whatsappUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3.5 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors shadow-sm"
+                        >
+                          <MessageSquare size={16} /> Chat Seller on WhatsApp
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/product/${itemId}`)}
+                          className="w-full bg-[#0B132B] hover:bg-slate-800 text-white font-black py-3.5 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-sm"
+                        >
+                          <MessageSquare size={16} className="text-[#FF5A00]" /> Contact Seller
+                        </button>
+                      )
                     ) : (
                       <div className="flex gap-2.5">
                         <button
@@ -607,3 +648,4 @@ export default function MarketplaceLayout({
     </div>
   );
 }
+
