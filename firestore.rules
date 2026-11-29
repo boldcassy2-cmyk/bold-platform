@@ -1,0 +1,197 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // HELPER FUNCTIONS
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasRole(roleName) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && ('role' in getUserData())
+        && (getUserData().role is string)
+        && getUserData().role.lower() == roleName.lower();
+    }
+
+    function isCeo() {
+      return (isSignedIn() && request.auth.token.email == 'boldcassy2@gmail.com' && request.auth.token.email_verified == true)
+        || hasRole('ceo')
+        || request.auth.token.get('ceo', false) == true;
+    }
+
+    function isStaffOrCeo() {
+      return isCeo() || hasRole('staff');
+    }
+
+    function isMerchantOrCeo() {
+      return isCeo() || hasRole('merchant');
+    }
+
+    // Null-safe check across all 3 owner field names used in Bold.ng
+    function isProductOwner(data) {
+      return isSignedIn() && (
+        data.get('sellerId', '') == request.auth.uid ||
+        data.get('merchantId', '') == request.auth.uid ||
+        data.get('ownerUid', '') == request.auth.uid
+      );
+    }
+
+    // =========================================================================
+    // 1. USERS & PRIVATE KYC SUBCOLLECTION (/users/{userId})
+    // Keeps public seller contact info readable while blocking role & referral spoofing
+    // =========================================================================
+    match /users/{userId} {
+      allow read: if true;
+
+      allow create: if isOwner(userId)
+        && request.resource.data.keys().hasAll(['email', 'role'])
+        && request.resource.data.role in ['solo', 'user', 'buyer']
+        && (!('status' in request.resource.data) || request.resource.data.status == 'Active');
+
+      allow update: if isCeo() || (
+        isOwner(userId)
+        && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['role', 'department', 'status', 'verified', 'isVerified', 'uid', 'email', 'referredBy'])
+      );
+
+      allow delete: if isCeo();
+
+      match /private/{docId} {
+        allow read, write: if isOwner(userId) || isCeo();
+      }
+    }
+
+    // =========================================================================
+    // 2. PRODUCTS (/products/{productId})
+    // Public catalog read (works for storefront & api/product-og.mjs); strict write checks
+    // =========================================================================
+    match /products/{productId} {
+      allow read: if true;
+
+      allow create: if isSignedIn()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 1
+        && request.resource.data.title.size() <= 150
+        && request.resource.data.price is number
+        && request.resource.data.price > 0
+        && isProductOwner(request.resource.data)
+        && (
+          request.resource.data.get('sellerType', '') != 'verified' ||
+          isMerchantOrCeo()
+        )
+        && (
+          !('promotionSettings' in request.resource.data) ||
+          request.resource.data.promotionSettings.get('adPlacement', 'none') == 'none' ||
+          isCeo()
+        );
+
+      allow update: if isCeo() || (
+        isProductOwner(resource.data)
+        && request.resource.data.price is number
+        && request.resource.data.price > 0
+        && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['sellerId', 'merchantId', 'ownerUid', 'isVerified', 'verifiedBadge'])
+        && (
+          request.resource.data.get('sellerType', '') != 'verified' ||
+          isMerchantOrCeo()
+        )
+      );
+
+      allow delete: if isCeo() || isProductOwner(resource.data);
+    }
+
+    // =========================================================================
+    // 3. ESCROW TRANSACTIONS (/transactions/{txId})
+    // Blocks price tampering, unauthorized status changes, & affiliate payout spoofing
+    // =========================================================================
+    match /transactions/{txId} {
+      allow read: if isSignedIn() && (
+        resource.data.get('buyerId', '') == request.auth.uid ||
+        resource.data.get('merchantId', '') == request.auth.uid ||
+        resource.data.get('affiliateId', '') == request.auth.uid ||
+        isCeo()
+      );
+
+      allow create: if isSignedIn()
+        && request.resource.data.buyerId == request.auth.uid
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.status in ['Pending Payment', 'In Escrow Vault']
+        && request.resource.data.keys().hasAll(['txRef', 'title', 'amount', 'status', 'buyerId', 'merchantId']);
+
+      allow update: if isCeo() || (
+        isSignedIn()
+        && resource.data.buyerId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status in ['Delivery Confirmed', 'Disputed']
+      ) || (
+        isSignedIn()
+        && resource.data.merchantId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'trackingNote', 'updatedAt'])
+        && request.resource.data.status in ['Shipped', 'Out for Delivery']
+      );
+
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // 4. BUYER-SELLER IN-APP CHATS (/chats/{chatId})
+    // =========================================================================
+    match /chats/{chatId} {
+      allow read, update: if isSignedIn() && (
+        request.auth.uid in resource.data.get('participants', []) || isCeo()
+      );
+      allow create: if isSignedIn() && request.auth.uid in request.resource.data.get('participants', []);
+      allow delete: if isCeo();
+
+      match /messages/{messageId} {
+        allow read, create: if isSignedIn() && (
+          request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.get('participants', []) ||
+          isCeo()
+        );
+        allow update, delete: if isCeo();
+      }
+    }
+
+    // =========================================================================
+    // 5. SCAM / LISTING REPORTS (/reports/{reportId})
+    // =========================================================================
+    match /reports/{reportId} {
+      allow create: if isSignedIn()
+        && request.resource.data.keys().size() <= 15;
+      allow read, update, delete: if isStaffOrCeo();
+    }
+
+    // =========================================================================
+    // 6. APP TELEMETRY (/app_telemetry/{logId})
+    // =========================================================================
+    match /app_telemetry/{logId} {
+      allow create: if request.resource.data.keys().hasOnly(['userId', 'email', 'action', 'details', 'timestamp', 'clientLocalDateTime'])
+        && request.resource.data.action is string
+        && request.resource.data.action.size() <= 60;
+      allow read: if isStaffOrCeo();
+      allow update, delete: if false;
+    }
+
+    // =========================================================================
+    // 7. DEFAULT DENY CATCH-ALL
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
