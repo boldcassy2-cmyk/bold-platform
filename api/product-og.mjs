@@ -1,11 +1,29 @@
-﻿export default async function handler(req, res) {
+export default async function handler(req, res) {
   const { id } = req.query;
   const projectId = 'bold-ng-platform-e77d1';
   const siteUrl = 'https://thebold.com.ng';
 
   let title = 'Bold.ng Marketplace';
   let description = 'Shop verified escrow-protected merchants and local solo sellers on Bold.ng.';
-  let image = `${siteUrl}/bold-hq.jpg`;  if (id) { try { const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/products/${encodeURIComponent(id)}`; const response = await fetch(firestoreUrl);  if (response.ok) { const data = await response.json(); const f = data.fields \vert{}\vert{} {};  const prodTitle = f.title?.stringValue; const prodPrice = f.price?.integerValue \vert{}\vert{} f.price?.doubleValue \vert{}\vert{} f.price?.stringValue; const prodImg = f.img?.stringValue \vert{}\vert{} f.image?.stringValue \vert{}\vert{} f.mediaUrl?.stringValue; const prodDesc = f.description?.stringValue;  if (prodTitle) { const formattedPrice = prodPrice ? ` - ₦${Number(prodPrice).toLocaleString('en-NG')}`
+  let image = `${siteUrl}/bold-hq.jpg`;
+
+  if (id) {
+    try {
+      const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/products/${encodeURIComponent(id)}`;
+      const response = await fetch(firestoreUrl);
+
+      if (response.ok) {
+        const data = await response.json();
+        const f = data.fields || {};
+
+        const prodTitle = f.title?.stringValue;
+        const prodPrice = f.price?.integerValue || f.price?.doubleValue || f.price?.stringValue;
+        const prodImg = f.img?.stringValue || f.image?.stringValue || f.mediaUrl?.stringValue;
+        const prodDesc = f.description?.stringValue;
+
+        if (prodTitle) {
+          const formattedPrice = prodPrice
+            ? ` - \u20A6${Number(prodPrice).toLocaleString('en-NG')}`
             : '';
           title = `${prodTitle}${formattedPrice} | Bold.ng`;
         }
@@ -55,4 +73,9 @@
   <meta name="twitter:title" content="${escapeHtml(title)}" />
   <meta name="twitter:description" content="${escapeHtml(description)}" />
   <meta name="twitter:image" content="${escapeHtml(image)}" />
-</head
+</head>
+<body>
+  <p>View this product on <a href="${escapeHtml(productUrl)}">Bold.ng</a>.</p>
+</body>
+</html>`);
+}
