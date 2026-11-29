@@ -3,6 +3,7 @@ import { db, auth } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { collection, query, where, getDocs, deleteDoc, doc, updateDoc, setDoc, getDoc } from 'firebase/firestore';
 import { Package, Trash2, Edit3, MessageSquare, Phone, MapPin, Store, Save, CheckCircle2, X, ShieldCheck, Lock } from 'lucide-react';
+import MerchantBankVerification from '../components/MerchantBankVerification';
 
 export default function SellerDashboard() {
   const [listings, setListings] = useState([]);
@@ -223,7 +224,7 @@ export default function SellerDashboard() {
                 activeTab === 'inventory' ? 'bg-[#FF5A00] text-white shadow-lg' : 'text-slate-400 hover:text-white'
               }`}
             >
-              📦 My Inventory ({listings.length})
+              ?? My Inventory ({listings.length})
             </button>
             <button
               onClick={() => setActiveTab('settings')}
@@ -231,7 +232,7 @@ export default function SellerDashboard() {
                 activeTab === 'settings' ? 'bg-[#FF5A00] text-white shadow-lg' : 'text-slate-400 hover:text-white'
               }`}
             >
-              ⚙️ Contact Settings
+              ?? Contact Settings
             </button>
           </div>
         </div>
@@ -254,11 +255,11 @@ export default function SellerDashboard() {
                         {item.img?.startsWith('http') ? (
                           <img src={item.img} alt={item.title} className="w-full h-full object-contain p-2" />
                         ) : (
-                          <span className="text-5xl">{item.img || '📦'}</span>
+                          <span className="text-5xl">{item.img || '??'}</span>
                         )}
                       </div>
                       <h3 className="text-white font-bold text-base line-clamp-1">{item.title}</h3>
-                      <p className="text-[#FF5A00] font-black text-xl mt-1">₦{Number(item.price).toLocaleString()}</p>
+                      <p className="text-[#FF5A00] font-black text-xl mt-1">?{Number(item.price).toLocaleString()}</p>
                       <p className="text-xs text-slate-400 mt-2 flex items-center gap-1">
                         <MapPin size={12} /> {item.location || 'Location not specified'}
                       </p>
@@ -285,125 +286,141 @@ export default function SellerDashboard() {
           </div>
         )}
 
-        {/* TAB 2: CONTACT SETTINGS (Public Contact + Locked Private KYC) */}
+        {/* TAB 2: CONTACT SETTINGS (Public Contact + Locked Private KYC + Escrow Bank) */}
         {activeTab === 'settings' && (
-          <div className="max-w-2xl mx-auto bg-[#0D152D] p-8 rounded-[2rem] border border-white/[0.04] shadow-2xl">
-            <h2 className="text-2xl font-black text-white mb-2 flex items-center gap-3">
-              <MessageSquare className="text-[#FF5A00]" /> Buyer Contact Preferences
-            </h2>
-            <p className="text-slate-400 text-sm mb-8">
-              Set up how buyers reach you for your listings, services, or handwork.
-            </p>
+          <div className="max-w-2xl mx-auto space-y-6">
+            <div className="bg-[#0D152D] p-8 rounded-[2rem] border border-white/[0.04] shadow-2xl">
+              <h2 className="text-2xl font-black text-white mb-2 flex items-center gap-3">
+                <MessageSquare className="text-[#FF5A00]" /> Buyer Contact Preferences
+              </h2>
+              <p className="text-slate-400 text-sm mb-8">
+                Set up how buyers reach you for your listings, services, or handwork.
+              </p>
 
-            <form onSubmit={handleSaveSettings} className="space-y-6">
-              
-              {/* PUBLIC SECTION */}
-              <div className="space-y-5">
-                <p className="text-xs font-black text-emerald-400 uppercase tracking-widest border-b border-white/[0.06] pb-2">
-                  Public Contact Info (Visible to Buyers)
-                </p>
-
-                <div className="space-y-2">
-                  <label className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-                    <MessageSquare size={14} className="text-emerald-500" /> WhatsApp Number (with Country Code)
-                  </label>
-                  <input
-                    type="text"
-                    value={whatsapp}
-                    onChange={(e) => setWhatsapp(e.target.value)}
-                    placeholder="e.g. +2348012345678"
-                    className="w-full bg-[#060B19] border border-white/10 rounded-xl px-4 py-3 text-white font-mono focus:outline-none focus:border-[#FF5A00] transition-colors"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-                    <Phone size={14} className="text-[#FF5A00]" /> Primary Phone Number
-                  </label>
-                  <input
-                    type="text"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="e.g. 08012345678"
-                    className="w-full bg-[#060B19] border border-white/10 rounded-xl px-4 py-3 text-white font-mono focus:outline-none focus:border-[#FF5A00] transition-colors"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-                    <MapPin size={14} className="text-blue-400" /> State & Area / LGA
-                  </label>
-                  <input
-                    type="text"
-                    value={area}
-                    onChange={(e) => setArea(e.target.value)}
-                    placeholder="e.g. Surulere, Lagos or Wuse 2, Abuja"
-                    className="w-full bg-[#060B19] border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#FF5A00] transition-colors"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-                    <Store size={14} className="text-amber-400" /> Shop Address or Public Meetup Point (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={shopOrMeetup}
-                    onChange={(e) => setShopOrMeetup(e.target.value)}
-                    placeholder="e.g. Shop 14, Computer Village Ikeja OR Ikeja City Mall"
-                    className="w-full bg-[#060B19] border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#FF5A00] transition-colors"
-                  />
-                  <p className="text-[11px] text-amber-400/80">
-                    For your safety, do not enter your private home address here. Use your shop/workshop address or a public landmark.
+              <form onSubmit={handleSaveSettings} className="space-y-6">
+                
+                {/* PUBLIC SECTION */}
+                <div className="space-y-5">
+                  <p className="text-xs font-black text-emerald-400 uppercase tracking-widest border-b border-white/[0.06] pb-2">
+                    Public Contact Info (Visible to Buyers)
                   </p>
-                </div>
-              </div>
 
-              {/* LOCKED PRIVATE KYC SECTION */}
-              <div className="pt-4 space-y-4 bg-white/[0.02] p-5 rounded-2xl border border-white/[0.06]">
-                <div className="flex items-center gap-2 text-xs font-black text-slate-300 uppercase tracking-widest">
-                  <Lock size={14} className="text-[#FF5A00]" /> Private Verification (Admin-Only KYC)
-                </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-400 flex items-center gap-1.5">
-                    <ShieldCheck size={14} className="text-emerald-400" /> Private Home Address (Hidden from Buyers)
-                  </label>
-                  <input
-                    type="text"
-                    value={privateHomeAddress}
-                    onChange={(e) => setPrivateHomeAddress(e.target.value)}
-                    placeholder="For Bold.ng safety verification only — never shown publicly"
-                    className="w-full bg-[#060B19] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#FF5A00] transition-colors"
-                  />
-                  <p className="text-[11px] text-slate-500">
-                    Stored in a locked private vault strictly restricted to you and Bold.ng administration.
-                  </p>
-                </div>
-              </div>
-
-              {/* Status Feedback & Save Button */}
-              <div className="pt-2 space-y-3">
-                {settingsSavedMsg && (
-                  <div className="bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 p-4 rounded-xl flex items-center gap-3 font-bold text-sm">
-                    <CheckCircle2 size={18} className="shrink-0" /> {settingsSavedMsg}
+                  <div className="space-y-2">
+                    <label className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                      <MessageSquare size={14} className="text-emerald-500" /> WhatsApp Number (with Country Code)
+                    </label>
+                    <input
+                      type="text"
+                      value={whatsapp}
+                      onChange={(e) => setWhatsapp(e.target.value)}
+                      placeholder="e.g. +2348012345678"
+                      className="w-full bg-[#060B19] border border-white/10 rounded-xl px-4 py-3 text-white font-mono focus:outline-none focus:border-[#FF5A00] transition-colors"
+                    />
                   </div>
-                )}
 
-                {settingsErrorMsg && (
-                  <div className="bg-red-500/15 border border-red-500/30 text-red-400 p-4 rounded-xl flex items-center gap-3 font-bold text-sm">
-                    ⚠️ {settingsErrorMsg}
+                  <div className="space-y-2">
+                    <label className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                      <Phone size={14} className="text-[#FF5A00]" /> Primary Phone Number
+                    </label>
+                    <input
+                      type="text"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="e.g. 08012345678"
+                      className="w-full bg-[#060B19] border border-white/10 rounded-xl px-4 py-3 text-white font-mono focus:outline-none focus:border-[#FF5A00] transition-colors"
+                    />
                   </div>
-                )}
 
-                <button
-                  type="submit"
-                  disabled={savingSettings}
-                  className="w-full bg-[#FF5A00] hover:bg-[#e05000] text-white font-black py-4 rounded-xl transition-all shadow-[0_4px_15px_rgba(255,90,0,0.3)] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                >
-                  <Save size={18} /> {savingSettings ? 'Saving...' : 'Save Contact Preferences'}
-                </button>
+                  <div className="space-y-2">
+                    <label className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                      <MapPin size={14} className="text-blue-400" /> State & Area / LGA
+                    </label>
+                    <input
+                      type="text"
+                      value={area}
+                      onChange={(e) => setArea(e.target.value)}
+                      placeholder="e.g. Surulere, Lagos or Wuse 2, Abuja"
+                      className="w-full bg-[#060B19] border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#FF5A00] transition-colors"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                      <Store size={14} className="text-amber-400" /> Shop Address or Public Meetup Point (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={shopOrMeetup}
+                      onChange={(e) => setShopOrMeetup(e.target.value)}
+                      placeholder="e.g. Shop 14, Computer Village Ikeja OR Ikeja City Mall"
+                      className="w-full bg-[#060B19] border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#FF5A00] transition-colors"
+                    />
+                    <p className="text-[11px] text-amber-400/80">
+                      For your safety, do not enter your private home address here. Use your shop/workshop address or a public landmark.
+                    </p>
+                  </div>
+                </div>
+
+                {/* LOCKED PRIVATE KYC SECTION */}
+                <div className="pt-4 space-y-4 bg-white/[0.02] p-5 rounded-2xl border border-white/[0.06]">
+                  <div className="flex items-center gap-2 text-xs font-black text-slate-300 uppercase tracking-widest">
+                    <Lock size={14} className="text-[#FF5A00]" /> Private Verification (Admin-Only KYC)
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-slate-400 flex items-center gap-1.5">
+                      <ShieldCheck size={14} className="text-emerald-400" /> Private Home Address (Hidden from Buyers)
+                    </label>
+                    <input
+                      type="text"
+                      value={privateHomeAddress}
+                      onChange={(e) => setPrivateHomeAddress(e.target.value)}
+                      placeholder="For Bold.ng safety verification only ? never shown publicly"
+                      className="w-full bg-[#060B19] border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#FF5A00] transition-colors"
+                    />
+                    <p className="text-[11px] text-slate-500">
+                      Stored in a locked private vault strictly restricted to you and Bold.ng administration.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Status Feedback & Save Button */}
+                <div className="pt-2 space-y-3">
+                  {settingsSavedMsg && (
+                    <div className="bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 p-4 rounded-xl flex items-center gap-3 font-bold text-sm">
+                      <CheckCircle2 size={18} className="shrink-0" /> {settingsSavedMsg}
+                    </div>
+                  )}
+
+                  {settingsErrorMsg && (
+                    <div className="bg-red-500/15 border border-red-500/30 text-red-400 p-4 rounded-xl flex items-center gap-3 font-bold text-sm">
+                      ?? {settingsErrorMsg}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={savingSettings}
+                    className="w-full bg-[#FF5A00] hover:bg-[#e05000] text-white font-black py-4 rounded-xl transition-all shadow-[0_4px_15px_rgba(255,90,0,0.3)] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <Save size={18} /> {savingSettings ? 'Saving...' : 'Save Contact Preferences'}
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {/* PAYSTACK SETTLEMENT BANK VERIFICATION (Saves to /users/{uid}/private/kyc) */}
+            {currentUser && (
+              <div className="bg-[#0D152D] p-6 sm:p-8 rounded-[2rem] border border-white/[0.04] shadow-2xl">
+                <MerchantBankVerification
+                  db={db}
+                  uid={currentUser.uid}
+                  onVerified={() => {
+                    setSettingsSavedMsg('Verified bank account saved to your locked KYC record.');
+                    setTimeout(() => setSettingsSavedMsg(''), 5000);
+                  }}
+                />
               </div>
-            </form>
+            )}
           </div>
         )}
 
@@ -440,7 +457,7 @@ export default function SellerDashboard() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-black text-slate-400 uppercase tracking-wider">Price (₦)</label>
+                  <label className="text-xs font-black text-slate-400 uppercase tracking-wider">Price (?)</label>
                   <input
                     type="number"
                     required
