@@ -154,23 +154,27 @@ export default function ProductDetails({
   const sellerName =
     product.sellerName || (isSolo ? 'Bold.ng Solo Seller' : 'Verified Bold.ng Merchant');
 
-  // Clean Nigerian WhatsApp / Phone formatting
+  // Clean Nigerian WhatsApp / Phone formatting (prioritize saved sellerProfile first)
   const rawPhone = (
+    sellerContact.whatsapp ||
     product.whatsapp ||
+    product.sellerWhatsapp ||
+    sellerContact.phone ||
     product.phone ||
     product.sellerPhone ||
-    sellerContact.whatsapp ||
-    sellerContact.phone ||
     ''
   ).replace(/\D/g, '');
 
-  const formattedWa = rawPhone.startsWith('2340')
-    ? `234${rawPhone.slice(4)}`
-    : rawPhone.startsWith('0')
-    ? `234${rawPhone.slice(1)}`
-    : rawPhone;
+  const formattedWa =
+    rawPhone.startsWith('2340') && rawPhone.length === 14
+      ? `234${rawPhone.slice(4)}`
+      : rawPhone.startsWith('0') && rawPhone.length === 11
+      ? `234${rawPhone.slice(1)}`
+      : rawPhone.length === 10
+      ? `234${rawPhone}`
+      : rawPhone;
 
-  const whatsappLink = formattedWa
+  const whatsappLink = formattedWa.length >= 10 && formattedWa.length <= 15
     ? `https://wa.me/${formattedWa}?text=${encodeURIComponent(
         `Hello, I saw your listing "${product.title}" on Bold.ng and I'm interested.`
       )}`
@@ -185,7 +189,7 @@ export default function ProductDetails({
     return base;
   })();
 
-  const shareText = `Check out "${product.title}" for ₦${Number(product.price || 0).toLocaleString('en-NG')} on Bold.ng`;
+  const shareText = `Check out "${product.title}" for ???${Number(product.price || 0).toLocaleString('en-NG')} on Bold.ng`;
 
   const handleCopyLink = async () => {
     try {
@@ -281,7 +285,7 @@ export default function ProductDetails({
 
           <span className="text-xs font-bold text-slate-300 truncate">
             {product.category || 'General'}
-            {product.subCategory ? ` • ${product.subCategory}` : ''}
+            {product.subCategory ? ` ??? ${product.subCategory}` : ''}
           </span>
         </div>
       </div>
@@ -417,7 +421,7 @@ export default function ProductDetails({
                     Price
                   </p>
                   <p className="text-3xl sm:text-4xl font-black text-[#0B132B] tracking-tight mt-1">
-                    ₦{Number(product.price || 0).toLocaleString('en-NG')}
+                    ???{Number(product.price || 0).toLocaleString('en-NG')}
                   </p>
                 </div>
 
@@ -620,7 +624,7 @@ export default function ProductDetails({
                         {rel.title}
                       </h3>
                       <p className="text-lg font-black text-[#FF5A00]">
-                        ₦{Number(rel.price || 0).toLocaleString('en-NG')}
+                        ???{Number(rel.price || 0).toLocaleString('en-NG')}
                       </p>
                     </div>
                   </div>
