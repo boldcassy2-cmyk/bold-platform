@@ -1,56 +1,144 @@
-import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
-import { db, auth } from './firebase'; 
-import { collection, onSnapshot, addDoc, deleteDoc, doc, getDoc, serverTimestamp } from 'firebase/firestore';
+﻿import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense, Component } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
+import { db, auth } from './firebase';
+import {
+  collection,
+  onSnapshot,
+  addDoc,
+  deleteDoc,
+  doc,
+  serverTimestamp,
+  getDoc,
+  query,
+  where
+} from 'firebase/firestore';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 
 // Core UI Components
 import Home from './pages/Home';
 import Footer from './components/Footer';
 import RoleGuard from './components/RoleGuard';
-import AuthScreen from './pages/AuthScreen'; // Ensure AuthScreen is imported or wrapped properly via AuthPortal
+import GlobalSearch from './components/GlobalSearch';
+import SellerDashboard from './pages/SellerDashboard';
 
-// Dynamic Lazy Imports
-const AuthPortal = lazy(() => import('./pages/AuthScreen'));
-const Store = lazy(() => import('./pages/Store'));
-const Marketplace = lazy(() => import('./pages/Marketplace'));
-const Promotions = lazy(() => import('./pages/Promotions'));
+// Dynamic Lazy Imports for Optimization
+const AuthScreen = lazy(() => import('./pages/AuthScreen'));
+const Marketplace = lazy(() => import('./pages/MarketplaceLayout'));
 const EscrowTracker = lazy(() => import('./pages/EscrowTracker'));
 const CeoDashboard = lazy(() => import('./pages/CeoDashboard'));
-const EscrowDashboard = lazy(() => import('./pages/EscrowDashboard'));
-
-const EscrowProcessor = lazy(() => import('./pages/EscrowProcessor'));
 const EscrowCheckout = lazy(() => import('./pages/EscrowCheckout'));
 const CartSummaryPage = lazy(() => import('./pages/CartSummaryPage'));
-const ProductCatalogForm = lazy(() => import('./pages/ProductCatalogForm'));
-const CustomerDashboard = lazy(() => import('./pages/CustomerDashboard'));
-const DirectVendorListing = lazy(() => import('./pages/DirectVendorListing'));
+const AddProduct = lazy(() => import('./pages/AddProduct'));
+const CustomerDashboard = lazy(() => import('./components/CustomerDashboard'));
+const Promotions = lazy(() => import('./pages/Promotions'));
 const AdminActivityMonitor = lazy(() => import('./pages/AdminActivityMonitor'));
+const BuyerSellerChat = lazy(() => import('./pages/market/BuyerSellerChat'));
+const ProductDetails = lazy(() => import('./pages/ProductDetails'));
+const InfoPage = lazy(() => import('./pages/InfoPage'));
 
-// CEO Email Fallbacks
-const CEO_EMAILS = [
-  'boldcassy2@gmail.com'
-];
+const PRIMARY_DOMAIN = 'https://thebold.com.ng';
 
-// Default / Offline Fallback Inventory
-const FALLBACK_INVENTORY = [
-  { id: 'fb-1', docId: 'fb-1', category: 'electronics', title: 'iPhone 8 Plus (64GB, Space Gray - UK Used)', price: 115000, location: 'Lagos', meta: '82% Battery Health | TouchID Ok', img: '📱', promotionSettings: { adPlacement: 'trending' } },
-  { id: 'fb-2', docId: 'fb-2', category: 'electronics', title: 'iPhone 11 Pro (256GB, Midnight Green)', price: 295000, location: 'Abuja', meta: 'FaceID Active | TrueTone Ok', img: '📱', promotionSettings: { adPlacement: 'broadcast' } },
-  { id: 'fb-3', docId: 'fb-3', category: 'electronics', title: 'MacBook Pro M2 (16GB RAM / 512GB SSD)', price: 1850000, location: 'Lagos', meta: 'UK Used | 100% Battery', img: '💻', promotionSettings: { adPlacement: 'broadcast' } },
-  { id: 'fb-4', docId: 'fb-4', category: 'electronics', title: 'iPhone 13 Pro Max (128GB, Sierra Blue)', price: 540000, location: 'Lekki', meta: 'Factory Unlocked | 91% BH', img: '📱', promotionSettings: { adPlacement: 'trending' } },
-  { id: 'fb-5', docId: 'fb-5', category: 'electronics', title: 'iPhone 12 (128GB, Product RED)', price: 340000, location: 'Ikeja', meta: 'Box Included | Flawless Screen', img: '📱', promotionSettings: { adPlacement: 'sidebar' } },
-  { id: 'fb-6', docId: 'fb-6', category: 'fashion', title: 'Heavyweight Boxy Hoodie (Vintage Black)', price: 28000, location: 'Lagos', meta: 'Size: L, XL | Cotton', img: '👕', promotionSettings: { adPlacement: 'trending' } },
-  { id: 'fb-7', docId: 'fb-7', category: 'automotive', title: 'Toyota Camry 2018 (Foreign Used SE)', price: 14500000, location: 'Abuja', meta: '42,000 km | Automatic', img: '🚗', promotionSettings: { adPlacement: null } }
-];
+function BrandLogo({ sizeClass = 'w-10 h-10 sm:w-11 sm:h-11', roundedClass = 'rounded-xl', showWordmark = false }) {
+  return (
+    <div className="flex items-center gap-2.5 sm:gap-3 select-none group">
+      <img
+        src="/bold-logo.png"
+        alt="Bold.ng Logo"
+        className={`${sizeClass} ${roundedClass} object-cover bg-[#04091E] border border-[#FF6B00]/40 shadow-sm group-hover:scale-105 transition-transform shrink-0`}
+      />
+      {showWordmark && (
+        <span className="text-lg sm:text-2xl font-black tracking-tight uppercase">
+          BOLD<span className="text-[#FF6B00]">.NG</span>
+        </span>
+      )}
+    </div>
+  );
+}
 
-// Initial Transactions Seed
-const INITIAL_TRANSACTIONS = [
-  { id: 'TX-8831', title: 'Heavyweight Boxy Hoodie (Vintage Black) (x1)', amount: 33500, status: 'Completed', date: '2026-06-04', hub: 'Lagos Hub', type: 'Fashion' },
-  { id: 'TX-9022', title: 'MacBook Pro M2 (16GB RAM / 512GB SSD) (x1)', amount: 1873500, status: 'In Escrow Vault', date: '2026-06-05', hub: 'Lagos Hub', type: 'Electronics' }
-];
+class ViewErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+  static getDerivedStateFromError(error) { return { hasError: true, error }; }
+  componentDidCatch(error, errorInfo) { console.error("View Render Error Caught:", error, errorInfo); }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="max-w-xl mx-auto my-12 sm:my-16 p-6 sm:p-8 bg-slate-900 border border-red-500/40 rounded-2xl text-center shadow-2xl mx-4">
+          <div className="flex justify-center mb-4">
+            <BrandLogo sizeClass="w-14 h-14" roundedClass="rounded-2xl" />
+          </div>
+          <h2 className="text-lg sm:text-xl font-black text-white mb-2">Component Render Exception</h2>
+          <p className="text-xs text-slate-400 mb-6 font-mono bg-slate-950 p-3 rounded-xl border border-slate-800 text-left overflow-x-auto">{this.state.error?.toString()}</p>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <button
+              type="button"
+              onClick={() => { this.setState({ hasError: false, error: null }); window.location.reload(); }}
+              className="min-h-[44px] px-5 py-2.5 bg-[#FF6B00] text-white font-black text-xs uppercase tracking-wider rounded-xl hover:bg-[#e55f00] transition-colors cursor-pointer"
+            >
+              Reload Application
+            </button>
+            <button
+              type="button"
+              onClick={() => { this.setState({ hasError: false, error: null }); this.props.onNavigate('home'); }}
+              className="min-h-[44px] px-5 py-2.5 bg-slate-800 text-slate-200 font-black text-xs uppercase tracking-wider rounded-xl hover:bg-slate-700 transition-colors cursor-pointer"
+            >
+              Return Home
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
-export default function App() {
-  // 1. Navigation & UI States
-  const [currentPage, setCurrentPage] = useState('home');
+const CEO_EMAILS = ['boldcassy2@gmail.com'];
+
+function AppContent() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const handleGoBack = () => navigate(-1);
+  const handleGoForward = () => navigate(1);
+
+  const setCurrentPage = useCallback((pageId) => {
+    const routeMap = {
+      'home': '/',
+      'signup': '/signup',
+      'dashboard': '/dashboard',
+      'promotions': '/promotions',
+      'escrow': '/escrow',
+      'admin-monitor': '/admin-monitor',
+      'ceo': '/ceo',
+      'marketplace': '/marketplace',
+      'addproduct': '/addproduct',
+      'seller_dashboard': '/seller-dashboard',
+      'escrow-checkout': '/escrow-checkout',
+      'cart': '/cart',
+      'footer-about': '/info/about',
+      'footer-terms': '/info/terms',
+      'footer-privacy': '/info/privacy',
+      'academy': '/info/academy',
+      'footer-academy': '/info/academy',
+      'footer-press': '/info/press',
+      'footer-policies': '/info/policies',
+      'footer-brand': '/info/brand',
+      'footer-advertise': '/info/advertise',
+      'footer-affiliate': '/info/affiliate',
+      'footer-escrow': '/info/escrow',
+      'footer-cards': '/info/cards',
+      'footer-wallet': '/info/wallet',
+      'footer-currency': '/info/currency',
+      'footer-shipping': '/info/shipping',
+      'footer-returns': '/info/returns',
+      'footer-support': '/info/support',
+    };
+    navigate(routeMap[pageId] || '/');
+  }, [navigate]);
+
+  const activeNavId = location.pathname === '/' ? 'home' : location.pathname.substring(1);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [cartItems, setCartItems] = useState(() => {
     try {
@@ -60,21 +148,12 @@ export default function App() {
       return [];
     }
   });
-  const [activeTxPayload, setActiveTxPayload] = useState(null);
-  const [globalItems, setGlobalItems] = useState(FALLBACK_INVENTORY);
-  const [loading, setLoading] = useState(false); // Set to false initially to prevent infinite loader locks
-  const [globalTransactions, setGlobalTransactions] = useState(INITIAL_TRANSACTIONS);
-  
-  const [globalUsersList, setGlobalUsersList] = useState([
-    { id: 'usr-1', name: 'Chukwu Store', role: 'USER', email: 'merchant@bold.ng', status: 'Active' },
-    { id: 'usr-2', name: 'Abuja Admin Hub', role: 'STAFF', email: 'staff.abuja@bold.ng', status: 'Active' }
-  ]);
 
-  const [globalStaffActions, setGlobalStaffActions] = useState([
-    { id: 'log-1', staff: 'Abuja Admin Hub', action: 'Approved Escrow Release #TX-8831', timestamp: '2026-06-04 14:22' }
-  ]); 
-  
-  // Persist session state across reloads
+  const [activeTxPayload, setActiveTxPayload] = useState(null);
+  const [globalItems, setGlobalItems] = useState([]);
+  const [globalTransactions, setGlobalTransactions] = useState([]);
+  const [globalUsersList, setGlobalUsersList] = useState([]);
+
   const [currentUser, setCurrentUser] = useState(() => {
     try {
       const savedUser = localStorage.getItem('bold_ng_user');
@@ -83,34 +162,28 @@ export default function App() {
       return null;
     }
   });
-
   const [userRole, setUserRole] = useState(() => {
     try {
       const savedUser = localStorage.getItem('bold_ng_user');
       const parsed = savedUser ? JSON.parse(savedUser) : null;
-      return parsed?.role ? parsed.role.toUpperCase() : 'USER';
+      return parsed?.role ? parsed.role.toLowerCase() : 'solo';
     } catch (e) {
-      return 'USER';
+      return 'solo';
     }
   });
-
   const [userDepartment, setUserDepartment] = useState('general');
 
-  const [merchantStore, setMerchantStore] = useState({
-    name: 'Bold Enterprise',
-    niche: 'Multi-Sector Commerce Node',
-    status: 'Verified',
-    location: 'Lagos, NG',
-    whatsapp: '08000000000'
-  });
+  const isCeo = Boolean(currentUser) && (userRole?.toLowerCase() === 'ceo' || CEO_EMAILS.includes(currentUser?.email));
+  const isMerchantOrCeo = Boolean(currentUser) && (userRole?.toLowerCase() === 'merchant' || isCeo);
+  const canSellOrList = Boolean(currentUser) && (isMerchantOrCeo || userRole?.toLowerCase() === 'solo');
+  const activeSellerType = isMerchantOrCeo ? 'merchant' : 'solo';
 
-  // Professional Telemetry Logger
   const logAppActivity = useCallback(async (user, actionType, details = {}) => {
     try {
-      if (!db) return;
+      if (!db || !user?.uid) return;
       await addDoc(collection(db, 'app_telemetry'), {
-        userId: user?.uid || 'anonymous',
-        email: user?.email || 'guest',
+        userId: user.uid,
+        email: user.email || 'guest',
         action: actionType,
         details,
         timestamp: serverTimestamp(),
@@ -121,45 +194,116 @@ export default function App() {
     }
   }, []);
 
-  // Track Page Views automatically
+  // Dynamic Canonical Tag for Google Search Console Indexing
   useEffect(() => {
-    logAppActivity(currentUser, 'PAGE_VIEW', { page: currentPage });
-  }, [currentPage, currentUser, logAppActivity]);
+    const cleanPath = location.pathname === '/' ? '' : location.pathname.replace(/\/+$/, '');
+    const canonicalUrl = `${PRIMARY_DOMAIN}${cleanPath}`;
+
+    let link = document.querySelector("link[rel='canonical']");
+    if (!link) {
+      link = document.createElement('link');
+      link.setAttribute('rel', 'canonical');
+      document.head.appendChild(link);
+    }
+    link.setAttribute('href', canonicalUrl);
+  }, [location.pathname]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('bold_cart_items', JSON.stringify(cartItems));
-    } catch (e) {}
-  }, [cartItems]);
+    if (!auth) return;
+    const unsubscribeAuth = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (firebaseUser) {
+        let assignedRole = 'solo';
+        let assignedDept = 'general';
+        try {
+          if (db) {
+            const userDocRef = doc(db, 'users', firebaseUser.uid);
+            const userDocSnap = await getDoc(userDocRef);
+            if (userDocSnap.exists()) {
+              assignedRole = userDocSnap.data().role || 'solo';
+              assignedDept = userDocSnap.data().department || 'general';
+            }
+          }
+        } catch (e) {
+          console.warn("Could not fetch user role from Firestore", e);
+        }
+
+        if (CEO_EMAILS.includes(firebaseUser.email)) {
+          assignedRole = 'CEO';
+          assignedDept = 'admin';
+        }
+        const updatedUser = {
+          uid: firebaseUser.uid,
+          email: firebaseUser.email,
+          displayName: firebaseUser.displayName || 'Bold Member',
+          photoURL: firebaseUser.photoURL,
+          role: assignedRole
+        };
+
+        setCurrentUser(updatedUser);
+        setUserRole(assignedRole);
+        setUserDepartment(assignedDept);
+        try { localStorage.setItem('bold_ng_user', JSON.stringify(updatedUser)); } catch (e) {}
+      } else {
+        setCurrentUser(null);
+        setUserRole('solo');
+        setUserDepartment('general');
+        try { localStorage.removeItem('bold_ng_user'); } catch (e) {}
+      }
+    });
+    return () => unsubscribeAuth();
+  }, []);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    setIsMobileMenuOpen(false);
-  }, [currentPage]);
+    const params = new URLSearchParams(location.search);
+    const refUid = params.get('ref');
+    if (refUid && refUid.length > 5) {
+      if (currentUser?.uid && refUid === currentUser.uid) return;
+      const expiry = Date.now() + 7 * 24 * 60 * 60 * 1000;
+      try {
+        localStorage.setItem('bold_affiliate_ref', JSON.stringify({ uid: refUid, expiry }));
+      } catch (e) {}
+    }
+  }, [location.search, currentUser?.uid]);
 
-  // Auth Success Handler to link AuthScreen/AuthPortal data to App state
+  useEffect(() => {
+    if (currentUser?.uid) {
+      logAppActivity(currentUser, 'PAGE_VIEW', { page: location.pathname });
+    }
+  }, [location.pathname, currentUser, logAppActivity]);
+
+  useEffect(() => { try { localStorage.setItem('bold_cart_items', JSON.stringify(cartItems)); } catch (e) {} }, [cartItems]);
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'smooth' }); setIsMobileMenuOpen(false); }, [location.pathname]);
+
   const handleAuthSuccess = (userData) => {
     setCurrentUser(userData);
-    if (userData?.role) {
-      setUserRole(userData.role.toUpperCase());
+    setUserRole(userData.role);
+    if (CEO_EMAILS.includes(userData.email) || userData.role?.toLowerCase() === 'ceo') {
+      setUserDepartment('admin');
     }
-    try {
-      localStorage.setItem('bold_ng_user', JSON.stringify(userData));
-    } catch (e) {}
-    logAppActivity(userData, 'USER_LOGIN_SUCCESS', { role: userData?.role });
+    try { localStorage.setItem('bold_ng_user', JSON.stringify(userData)); } catch (e) {}
+    logAppActivity(userData, 'USER_LOGIN_SUCCESS', { role: userData.role });
+    setCurrentPage('dashboard');
   };
 
   const handleLogout = async () => {
     try {
-      await logAppActivity(currentUser, 'USER_LOGOUT');
-      if (auth) await signOut(auth);
-      setCurrentUser(null);
-      setUserRole('USER');
-      setUserDepartment('general');
-      localStorage.removeItem('bold_ng_user');
-      setCurrentPage('home');
+      if (auth && auth.currentUser) {
+        await signOut(auth);
+      }
     } catch (error) {
       console.error("Logout error:", error);
+    } finally {
+      setCurrentUser(null);
+      setUserRole('solo');
+      setUserDepartment('general');
+      setGlobalTransactions([]);
+      setGlobalUsersList([]);
+      setActiveTxPayload(null);
+      setIsMobileMenuOpen(false);
+      try {
+        localStorage.removeItem('bold_ng_user');
+      } catch (e) {}
+      navigate('/', { replace: true });
     }
   };
 
@@ -172,67 +316,116 @@ export default function App() {
         default: return 0;
       }
     };
-
     return [...items].sort((a, b) => {
       const weightA = getWeight(a?.promotionSettings?.adPlacement);
       const weightB = getWeight(b?.promotionSettings?.adPlacement);
       if (weightB !== weightA) return weightB - weightA;
-      return (b?.dateAdded ? new Date(b.dateAdded).getTime() : 0) - (a?.dateAdded ? new Date(a.dateAdded).getTime() : 0);
+      const timeA = a?.createdAt?.seconds || (a?.dateAdded ? new Date(a.dateAdded).getTime() / 1000 : 0);
+      const timeB = b?.createdAt?.seconds || (b?.dateAdded ? new Date(b.dateAdded).getTime() / 1000 : 0);
+      return timeB - timeA;
     });
   };
 
-  // Real-time Inventory Firestore Sync
   useEffect(() => {
-    let isMounted = true;
-    
-    const networkTimeoutGate = setTimeout(() => {
-      if (isMounted) {
-        setGlobalItems(FALLBACK_INVENTORY);
-      }
-    }, 2500);
+    if (!db) return;
+    const unsubscribe = onSnapshot(
+      collection(db, 'products'),
+      (snapshot) => {
+        const fetchedItems = snapshot.docs.map((docItem) => ({
+          docId: docItem.id,
+          id: docItem.id,
+          ...docItem.data()
+        }));
+        setGlobalItems(sortInventoryPriorities(fetchedItems));
+      },
+      (err) => console.error("Products listener error:", err)
+    );
+    return () => unsubscribe();
+  }, []);
 
-    let unsubscribe = null;
-    try {
-      if (!db) {
-        setGlobalItems(FALLBACK_INVENTORY);
-        return;
-      }
-
-      const inventoryCollection = collection(db, 'inventory');
-      unsubscribe = onSnapshot(inventoryCollection, 
-        (snapshot) => {
-          clearTimeout(networkTimeoutGate);
-          if (!isMounted) return;
-
-          let fetchedItems = snapshot.docs.map((docItem) => ({
-            docId: docItem.id,
-            id: docItem.id,
-            ...docItem.data()
-          }));
-
-          if (fetchedItems.length === 0) fetchedItems = FALLBACK_INVENTORY;
-          setGlobalItems(sortInventoryPriorities(fetchedItems));
-        },
-        () => {
-          clearTimeout(networkTimeoutGate);
-          if (isMounted) {
-            setGlobalItems(FALLBACK_INVENTORY);
-          }
-        }
-      );
-    } catch (err) {
-      clearTimeout(networkTimeoutGate);
-      if (isMounted) {
-        setGlobalItems(FALLBACK_INVENTORY);
-      }
+  useEffect(() => {
+    if (!db || !currentUser?.uid) {
+      setGlobalTransactions([]);
+      return;
     }
 
-    return () => {
-      isMounted = false;
-      clearTimeout(networkTimeoutGate);
-      if (unsubscribe) unsubscribe();
+    const sortTx = (list) =>
+      [...list].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+
+    if (isCeo) {
+      const unsubAll = onSnapshot(
+        collection(db, 'transactions'),
+        (snap) => {
+          const allTx = snap.docs.map((d) => ({ docId: d.id, id: d.data().txRef || d.id, ...d.data() }));
+          setGlobalTransactions(sortTx(allTx));
+        },
+        (err) => console.error("CEO transactions listener error:", err)
+      );
+      return () => unsubAll();
+    }
+
+    const buyerMap = new Map();
+    const merchantMap = new Map();
+    const affiliateMap = new Map();
+    const syncMerged = () => {
+      const combined = new Map([...buyerMap, ...merchantMap, ...affiliateMap]);
+      setGlobalTransactions(sortTx(Array.from(combined.values())));
     };
-  }, []);
+
+    const qBuyer = query(collection(db, 'transactions'), where('buyerId', '==', currentUser.uid));
+    const qMerchant = query(collection(db, 'transactions'), where('merchantId', '==', currentUser.uid));
+    const qAffiliate = query(collection(db, 'transactions'), where('affiliateId', '==', currentUser.uid));
+
+    const unsubBuyer = onSnapshot(qBuyer, (snap) => {
+      buyerMap.clear();
+      snap.docs.forEach((d) => buyerMap.set(d.id, { docId: d.id, id: d.data().txRef || d.id, ...d.data() }));
+      syncMerged();
+    }, (err) => console.error("Buyer transactions listener error:", err));
+
+    const unsubMerchant = onSnapshot(qMerchant, (snap) => {
+      merchantMap.clear();
+      snap.docs.forEach((d) => merchantMap.set(d.id, { docId: d.id, id: d.data().txRef || d.id, ...d.data() }));
+      syncMerged();
+    }, (err) => console.error("Merchant transactions listener error:", err));
+
+    const unsubAffiliate = onSnapshot(qAffiliate, (snap) => {
+      affiliateMap.clear();
+      snap.docs.forEach((d) => affiliateMap.set(d.id, { docId: d.id, id: d.data().txRef || d.id, ...d.data() }));
+      syncMerged();
+    }, (err) => console.error("Affiliate transactions listener error:", err));
+
+    return () => {
+      unsubBuyer();
+      unsubMerchant();
+      unsubAffiliate();
+    };
+  }, [currentUser?.uid, isCeo]);
+
+  useEffect(() => {
+    if (!db || !isCeo) {
+      setGlobalUsersList([]);
+      return;
+    }
+
+    const unsubscribe = onSnapshot(
+      collection(db, 'users'),
+      (snap) => {
+        const users = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            name: data.displayName || data.businessName || data.email || 'Bold Member',
+            email: data.email || 'No email',
+            role: data.role || 'solo',
+            status: data.status || 'Active'
+          };
+        });
+        setGlobalUsersList(users);
+      },
+      (err) => console.error("Users listener error:", err)
+    );
+    return () => unsubscribe();
+  }, [isCeo]);
 
   const handleAddToCart = useCallback((product) => {
     logAppActivity(currentUser, 'ADD_TO_CART', {
@@ -240,21 +433,16 @@ export default function App() {
       productTitle: product?.title,
       price: product?.price
     });
-
     setCartItems((prevCart) => {
       const existingIndex = prevCart.findIndex((item) => item.id === product.id || item.docId === product.docId);
       if (existingIndex > -1) {
-        return prevCart.map((item, idx) => 
-          idx === existingIndex ? { ...item, quantity: item.quantity + 1 } : item
-        );
+        return prevCart.map((item, idx) => idx === existingIndex ? { ...item, quantity: item.quantity + 1 } : item);
       }
       return [...prevCart, { ...product, quantity: 1 }];
     });
   }, [currentUser, logAppActivity]);
 
-  const totalCartCount = useMemo(() => {
-    return cartItems.reduce((sum, item) => sum + item.quantity, 0);
-  }, [cartItems]);
+  const totalCartCount = useMemo(() => cartItems.reduce((sum, item) => sum + item.quantity, 0), [cartItems]);
 
   const handleTriggerCheckout = useCallback((itemContext) => {
     logAppActivity(currentUser, 'CHECKOUT_INITIATE', {
@@ -263,7 +451,7 @@ export default function App() {
     });
     setActiveTxPayload(itemContext ? { ...itemContext, quantity: itemContext.quantity || 1 } : null);
     setCurrentPage('escrow-checkout');
-  }, [currentUser, logAppActivity]);
+  }, [currentUser, logAppActivity, setCurrentPage]);
 
   const handleCancelCheckout = useCallback(() => {
     logAppActivity(currentUser, 'CHECKOUT_ABANDONMENT', {
@@ -273,37 +461,14 @@ export default function App() {
     });
     setActiveTxPayload(null);
     setCurrentPage(activeTxPayload ? 'marketplace' : 'cart');
-  }, [currentUser, cartItems, activeTxPayload, logAppActivity]);
-
-  const handleAddNewProduct = async (newProductPayload) => {
-    const cloudPayload = {
-      ...newProductPayload,
-      merchantId: currentUser?.uid || 'anonymous',
-      dateAdded: new Date().toISOString(),
-      promotionSettings: newProductPayload?.promotionSettings || { adPlacement: null, dailyBudget: 0, campaignDays: 0 }
-    };
-
-    try {
-      if (!db) throw new Error("Firestore not initialized");
-      const firestorePromise = addDoc(collection(db, 'inventory'), cloudPayload);
-      const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Sync Timeout')), 5000));
-      await Promise.race([firestorePromise, timeoutPromise]);
-      logAppActivity(currentUser, 'PRODUCT_LIST_SUCCESS', { title: cloudPayload.title });
-    } catch (error) {
-      logAppActivity(currentUser, 'PRODUCT_LIST_FAIL', { title: cloudPayload.title, error: error.message });
-      const localId = `prod-${Date.now()}`;
-      setGlobalItems((prev) => sortInventoryPriorities([{ ...cloudPayload, id: localId, docId: localId }, ...prev]));
-    } finally {
-      setCurrentPage('marketplace');
-    }
-  };
+  }, [currentUser, cartItems, activeTxPayload, logAppActivity, setCurrentPage]);
 
   const handleDeleteListing = async (listingId) => {
+    if (!currentUser) return;
     try {
-      if (db && listingId && !listingId.startsWith('fb-')) {
-        await deleteDoc(doc(db, 'inventory', listingId));
+      if (db && listingId) {
+        await deleteDoc(doc(db, 'products', listingId));
       }
-      setGlobalItems((prev) => prev.filter(item => item.id !== listingId && item.docId !== listingId));
       logAppActivity(currentUser, 'PRODUCT_DELETE', { listingId });
     } catch (error) {
       console.error("Error deleting listing:", error);
@@ -312,281 +477,378 @@ export default function App() {
 
   const userListings = useMemo(() => {
     if (!currentUser) return [];
-    if (userRole === 'CEO' || userRole === 'STAFF') return globalItems;
-    return globalItems.filter(item => item.merchantId === currentUser.uid || item.merchantId === 'anonymous');
-  }, [globalItems, currentUser, userRole]);
+    if (isCeo || userRole === 'STAFF') return globalItems;
+    return globalItems.filter(
+      (item) => item.merchantId === currentUser.uid || item.ownerUid === currentUser.uid || item.sellerId === currentUser.uid
+    );
+  }, [globalItems, currentUser, isCeo, userRole]);
 
-  const HEADER_NAV = [
-    { id: 'home', label: '🏠 Home' },
-    { id: 'marketplace', label: '🛒 Discover Stores' },
-    { id: 'addproduct', label: '➕ Add Product' },
-    { id: 'dashboard', label: currentUser && userRole !== 'USER' ? '📊 Dashboard' : '👤 My Account' },
-    { id: 'promotions', label: '📈 Promotions' },
-    { id: 'escrow', label: '🛡️ Escrow Vault' },
-    { id: 'direct-post', label: '📢 Post Direct Ad' },
-    { id: 'admin-monitor', label: '📡 Activity Monitor' },
+  let HEADER_NAV = [
+    { id: 'home', label: 'Home' },
+    { id: 'marketplace', label: 'Discover Stores' },
   ];
 
-  const renderDashboardByRole = () => {
-    if (userRole === 'CEO') {
-      return (
-        <CeoDashboard 
-          transactions={globalTransactions} 
-          setTransactions={setGlobalTransactions} 
-          items={globalItems}
-          usersList={globalUsersList}
-          staffLogs={globalStaffActions}
-          userRole={userRole}
-          onNavigate={setCurrentPage}
-        />
+  if (currentUser) {
+    if (canSellOrList) {
+      HEADER_NAV.push(
+        { id: 'addproduct', label: 'Add Product' },
+        { id: 'seller_dashboard', label: 'My Shop' }
       );
     }
-    
-    return (
-      <CustomerDashboard 
-        user={currentUser}
-        orders={globalTransactions}
-        userListings={userListings}
-        setCurrentPage={setCurrentPage}
-        onOpenProductUpload={() => setCurrentPage('addproduct')}
-        onDeleteListing={handleDeleteListing}
-      />
-    );
-  };
 
-  const renderCurrentView = () => {
-    switch (currentPage) {
-      case 'home':
-        return <Home setCurrentPage={setCurrentPage} />;
-      case 'signup':
-        return (
-          <AuthScreen 
-            initialMode="signin"
-            setCurrentPage={setCurrentPage}
-            onLoginSuccess={handleAuthSuccess}
-            onRegisterSuccess={handleAuthSuccess}
-          />
-        );
-      case 'dashboard':
-      case 'store':
-        return renderDashboardByRole();
-      case 'promotions':
-        return <Promotions uploadedItems={globalItems} onNavigate={setCurrentPage} />;
-      case 'escrow':
-        return <EscrowTracker transactions={globalTransactions} onNavigate={setCurrentPage} />;
-      case 'direct-post':
-        return (
-          <DirectVendorListing 
-            onAddListing={handleAddNewProduct} 
-            onNavigate={setCurrentPage} 
-          />
-        );
-      case 'admin-monitor':
-        return (
-          <RoleGuard userDepartment={userDepartment} allowedDepartments={['admin', 'finance', 'support']}>
-            <AdminActivityMonitor staffLogs={globalStaffActions} usersList={globalUsersList} onNavigate={setCurrentPage} />
-          </RoleGuard>
-        );
-      case 'ceo':
-        return userRole === 'CEO' 
-          ? (
-              <CeoDashboard 
-                transactions={globalTransactions} 
-                setTransactions={setGlobalTransactions} 
-                items={globalItems}
-                usersList={globalUsersList}
-                staffLogs={globalStaffActions}
-                userRole={userRole}
-                onNavigate={setCurrentPage}
-              />
-            )
-          : <Home setCurrentPage={setCurrentPage} />;
-      case 'marketplace':
-        return (
-          <Marketplace 
-            setCurrentPage={setCurrentPage} 
-            items={globalItems} 
-            onTriggerCheckout={handleTriggerCheckout} 
-            onAddToCart={handleAddToCart}
-            cartItems={cartItems}
-            onViewCart={() => setCurrentPage('cart')}
-          />
-        );
-      case 'addproduct':
-        return <ProductCatalogForm onAddProductComplete={handleAddNewProduct} setCurrentPage={setCurrentPage} />;
-      case 'escrow-checkout':
-        return (
-          <EscrowCheckout
-            cartItems={activeTxPayload ? [activeTxPayload] : (cartItems.length > 0 ? cartItems : [{ id: 'fallback-1', title: 'Verified Escrow Package', price: 105000, quantity: 1 }])}
-            onCancel={handleCancelCheckout}
-            onConfirmPayment={() => {
-              const itemsToCheckOut = activeTxPayload ? [activeTxPayload] : cartItems;
-              const orderTotal = itemsToCheckOut.reduce((sum, item) => sum + (Number(item.price || 0) * Number(item.quantity || 1)), 0);
-              const firstItemTitle = itemsToCheckOut[0]?.title || 'Multi-Item Order';
-              const formattedTitle = itemsToCheckOut.length > 1 
-                ? `${firstItemTitle} (+${itemsToCheckOut.length - 1} more)` 
-                : `${firstItemTitle} (x${itemsToCheckOut[0]?.quantity || 1})`;
-
-              const newTransaction = {
-                id: 'TX-' + Math.floor(1000 + Math.random() * 9000),
-                title: formattedTitle,
-                amount: orderTotal > 0 ? orderTotal : 105000,
-                status: 'In Escrow Vault',
-                date: new Date().toISOString().split('T')[0],
-                hub: 'Lagos Hub',
-                type: itemsToCheckOut[0]?.category || 'General Commerce'
-              };
-
-              logAppActivity(currentUser, 'CHECKOUT_SUCCESS', {
-                transactionId: newTransaction.id,
-                totalAmount: newTransaction.amount,
-                itemsCount: itemsToCheckOut.length
-              });
-
-              setGlobalTransactions((prev) => [newTransaction, ...prev]);
-              setActiveTxPayload(null);
-              setCartItems([]);
-              try {
-                localStorage.removeItem('bold_cart_items');
-                localStorage.removeItem('bold_cart');
-              } catch (e) {}
-              window.dispatchEvent(new Event('cartUpdated'));
-              setCurrentPage('escrow');
-            }}
-            onNavigate={(page) => setCurrentPage(page || 'marketplace')}
-          />
-        );
-      case 'cart':
-        return (
-          <CartSummaryPage 
-            cartItems={cartItems} 
-            setCartItems={setCartItems} 
-            setCurrentPage={setCurrentPage} 
-            setTransactions={setGlobalTransactions} 
-            onProceedToEscrow={() => {
-              logAppActivity(currentUser, 'PROCEED_CART_TO_CHECKOUT', { itemsCount: cartItems.length });
-              setActiveTxPayload(null);
-              setCurrentPage('escrow-checkout');
-            }}
-          />
-        );
-      default:
-        return <Home setCurrentPage={setCurrentPage} />;
+    if (isMerchantOrCeo) {
+      HEADER_NAV.push({ id: 'escrow', label: 'Escrow Vault' });
     }
-  };
+
+    HEADER_NAV.push({
+      id: 'dashboard',
+      label: isMerchantOrCeo ? 'Dashboard' : 'My Account'
+    });
+  }
 
   return (
-    <div className="min-h-screen bg-[#0B132B] text-white antialiased font-sans pb-12 selection:bg-[#FF5A00] selection:text-white flex flex-col justify-between">
+    <div className="min-h-screen overflow-x-hidden bg-[#0B132B] text-white antialiased font-sans pb-10 selection:bg-[#FF6B00] selection:text-white flex flex-col justify-between">
       <div>
-        <header className="bg-[#16223F] py-4 px-6 sticky top-0 z-50 shadow-2xl flex flex-col justify-between border-b-2 border-[#FF5A00]">
-          <div className="flex justify-between items-center w-full">
-            <div 
-              className="flex items-center gap-3 cursor-pointer select-none group" 
-              onClick={() => setCurrentPage('home')}
-            >
-              <div className="w-11 h-11 bg-[#FF5A00] rounded-xl flex items-center justify-center shadow-[0_0_15px_rgba(255,90,0,0.4)] group-hover:scale-105 transition-transform">
-                <span className="text-white text-2xl font-black">B</span>
+        {location.pathname !== '/escrow-checkout' && (
+          <header className="bg-[#16223F]/95 backdrop-blur-md py-3 sm:py-4 px-3.5 sm:px-6 sticky top-0 z-50 shadow-xl border-b-2 border-[#FF6B00]">
+            <div className="max-w-7xl mx-auto flex flex-col gap-3">
+              <div className="flex justify-between items-center w-full gap-2 sm:gap-4">
+                <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                  <div className="hidden sm:flex items-center gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-700/80">
+                    <button
+                      type="button"
+                      onClick={handleGoBack}
+                      aria-label="Go Back"
+                      className="min-w-[34px] min-h-[34px] px-2 flex items-center justify-center text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleGoForward}
+                      aria-label="Go Forward"
+                      className="min-w-[34px] min-h-[34px] px-2 flex items-center justify-center text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+                    >
+                      Next
+                    </button>
+                  </div>
+
+                  <div className="cursor-pointer" onClick={() => setCurrentPage('home')}>
+                    <BrandLogo sizeClass="w-9 h-9 sm:w-11 sm:h-11" roundedClass="rounded-xl" showWordmark={true} />
+                  </div>
+                </div>
+
+                <div className="hidden md:flex flex-1 max-w-md mx-3">
+                  <GlobalSearch items={globalItems} />
+                </div>
+
+                <div className="flex items-center gap-2 lg:hidden shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => { setActiveTxPayload(null); setCurrentPage('cart'); }}
+                    className="min-h-[42px] text-xs font-black px-3.5 py-2 rounded-xl bg-[#0B132B] text-white border border-slate-700 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+                  >
+                    <span>Basket</span>
+                    {totalCartCount > 0 && (
+                      <span className="bg-[#FF6B00] text-white text-[10px] font-black px-2 py-0.5 rounded-full">
+                        {totalCartCount}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                    className="min-h-[42px] px-3.5 py-2 bg-[#FF6B00] hover:bg-[#e55f00] rounded-xl flex items-center justify-center text-white text-xs font-black uppercase tracking-wider focus:outline-none active:scale-95 transition cursor-pointer"
+                    aria-label="Toggle Mobile Menu"
+                  >
+                    {isMobileMenuOpen ? 'Close' : 'Menu'}
+                  </button>
+                </div>
+
+                <nav className="hidden lg:flex flex-wrap gap-1.5 xl:gap-2 justify-end items-center">
+                  {HEADER_NAV.map((nav) => (
+                    <button
+                      key={nav.id}
+                      type="button"
+                      onClick={() => { setActiveTxPayload(null); setCurrentPage(nav.id); }}
+                      className={`text-xs font-black px-3 py-2 rounded-xl cursor-pointer transition-colors border-none ${
+                        activeNavId === nav.id || (nav.id === 'seller_dashboard' && location.pathname === '/seller-dashboard')
+                          ? 'bg-[#FF6B00] text-white'
+                          : 'bg-slate-900/75 hover:bg-slate-800 text-slate-200'
+                      }`}
+                    >
+                      {nav.label}
+                    </button>
+                  ))}
+
+                  {isCeo && (
+                    <button
+                      type="button"
+                      onClick={() => setCurrentPage('ceo')}
+                      className="text-xs font-black px-3 py-2 rounded-xl border-none cursor-pointer transition-colors bg-amber-500 hover:bg-amber-400 text-slate-950"
+                    >
+                      CEO Portal
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => { setActiveTxPayload(null); setCurrentPage('cart'); }}
+                    className={`text-xs font-black px-3.5 py-2 rounded-xl cursor-pointer flex items-center gap-2 transition-colors border-none ${
+                      activeNavId === 'cart' ? 'bg-[#FF6B00] text-white' : 'bg-[#0B132B] hover:bg-slate-900 text-slate-200'
+                    }`}
+                  >
+                    <span>Basket</span>
+                    {totalCartCount > 0 && (
+                      <span className="bg-[#FF6B00] text-white text-[10px] font-black px-2 py-0.5 rounded-full">
+                        {totalCartCount}
+                      </span>
+                    )}
+                  </button>
+
+                  {currentUser ? (
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="text-xs font-black px-3 py-2 rounded-xl border border-red-500/50 text-red-300 bg-red-950/30 hover:bg-red-900/50 cursor-pointer transition-colors"
+                    >
+                      Log Out
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setCurrentPage('signup')}
+                      className={`text-xs font-black px-3.5 py-2 rounded-xl border border-slate-700 text-slate-200 bg-slate-900 hover:bg-slate-800 cursor-pointer transition-colors ${
+                        activeNavId === 'signup' ? 'bg-[#FF6B00] text-white border-transparent' : ''
+                      }`}
+                    >
+                      Login / Sign Up
+                    </button>
+                  )}
+                </nav>
               </div>
-              <span className="text-2xl font-black tracking-tighter uppercase">
-                BOLD<span className="text-[#FF5A00]">.NG</span>
-              </span>
-            </div>
 
-            {/* Mobile Hamburger Button */}
-            <div className="flex items-center gap-2 lg:hidden">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTxPayload(null);
-                  setCurrentPage('cart');
-                }}
-                className="text-xs font-black px-3 py-2 rounded-xl bg-slate-900 text-slate-200 border border-slate-700 flex items-center gap-1.5"
-              >
-                🛒 {totalCartCount > 0 && <span className="bg-[#FF5A00] text-white text-[10px] px-1.5 py-0.5 rounded-full">{totalCartCount}</span>}
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="w-10 h-10 bg-slate-900 border border-slate-700 rounded-xl flex items-center justify-center text-white text-lg focus:outline-none"
-                aria-label="Toggle Mobile Menu"
-              >
-                {isMobileMenuOpen ? '✕' : '☰'}
-              </button>
-            </div>
+              <div className="md:hidden w-full">
+                <GlobalSearch items={globalItems} />
+              </div>
 
-            {/* Desktop Navigation Links */}
-            <nav className="hidden lg:flex flex-wrap gap-2 justify-center items-center max-w-4xl">
-              {HEADER_NAV.map((nav) => (
-                <button
-                  key={nav.id}
-                  type="button"
-                  onClick={() => {
+              {isMobileMenuOpen && (
+                <div className="lg:hidden pt-3 pb-1 border-t border-slate-700/70 flex flex-col gap-2">
+                  {HEADER_NAV.map((nav) => (
+                    <button
+                      key={nav.id}
+                      type="button"
+                      onClick={() => { setActiveTxPayload(null); setCurrentPage(nav.id); setIsMobileMenuOpen(false); }}
+                      className={`min-h-[44px] w-full text-left text-xs font-black uppercase tracking-wide px-4 py-3 rounded-xl border transition cursor-pointer ${
+                        activeNavId === nav.id || (nav.id === 'seller_dashboard' && location.pathname === '/seller-dashboard')
+                          ? 'bg-[#FF6B00] text-white border-[#FF6B00]'
+                          : 'bg-[#0B132B] text-slate-200 border-slate-800 hover:bg-slate-900'
+                      }`}
+                    >
+                      {nav.label}
+                    </button>
+                  ))}
+
+                  {isCeo && (
+                    <button
+                      type="button"
+                      onClick={() => { setCurrentPage('ceo'); setIsMobileMenuOpen(false); }}
+                      className="min-h-[44px] w-full text-left text-xs font-black uppercase tracking-wide px-4 py-3 rounded-xl bg-amber-500 text-slate-950 border-none cursor-pointer"
+                    >
+                      CEO Portal
+                    </button>
+                  )}
+
+                  {currentUser ? (
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="min-h-[44px] w-full text-left text-xs font-black uppercase tracking-wide px-4 py-3 rounded-xl border border-red-500/50 text-red-300 bg-red-950/30 hover:bg-red-900/50 cursor-pointer"
+                    >
+                      Log Out
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => { setCurrentPage('signup'); setIsMobileMenuOpen(false); }}
+                      className="min-h-[44px] w-full text-left text-xs font-black uppercase tracking-wide px-4 py-3 rounded-xl border border-slate-700 text-white bg-[#0B132B] hover:bg-slate-900 cursor-pointer"
+                    >
+                      Login / Sign Up
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </header>
+        )}
+
+        <ViewErrorBoundary onNavigate={setCurrentPage}>
+          <Suspense
+            fallback={
+              <div className="py-24 px-4 flex flex-col items-center justify-center gap-3 text-slate-300 text-sm font-bold animate-pulse">
+                <BrandLogo sizeClass="w-12 h-12" roundedClass="rounded-xl" />
+                <span>Loading Bold.ng Workspace...</span>
+              </div>
+            }
+          >
+            <Routes>
+              {/* PUBLIC ROUTES */}
+              <Route path="/" element={<Home setCurrentPage={setCurrentPage} />} />
+              <Route path="/signup" element={<AuthScreen initialMode="signin" setCurrentPage={setCurrentPage} onLoginSuccess={handleAuthSuccess} onRegisterSuccess={handleAuthSuccess} />} />
+              <Route path="/marketplace" element={<Marketplace setCurrentPage={setCurrentPage} items={globalItems} onTriggerCheckout={handleTriggerCheckout} onAddToCart={handleAddToCart} cartItems={cartItems} onViewCart={() => setCurrentPage('cart')} />} />
+              <Route path="/product/:id" element={<ProductDetails items={globalItems} onAddToCart={handleAddToCart} onTriggerCheckout={handleTriggerCheckout} currentUser={currentUser} />} />
+              <Route path="/cart" element={<CartSummaryPage cartItems={cartItems} setCartItems={setCartItems} setCurrentPage={setCurrentPage} setTransactions={setGlobalTransactions} onProceedToEscrow={() => { logAppActivity(currentUser, 'PROCEED_CART_TO_CHECKOUT', { itemsCount: cartItems.length }); setActiveTxPayload(null); setCurrentPage('escrow-checkout'); }} />} />
+              <Route path="/info/:slug" element={<InfoPage setCurrentPage={setCurrentPage} />} />
+
+              {/* PROTECTED ACCOUNT & SELLER ROUTES (LOGIN REQUIRED) */}
+              <Route
+                path="/dashboard"
+                element={
+                  !currentUser ? (
+                    <Navigate to="/signup" replace />
+                  ) : isCeo ? (
+                    <CeoDashboard transactions={globalTransactions} items={globalItems} usersList={globalUsersList} userRole={userRole} onNavigate={setCurrentPage} />
+                  ) : (
+                    <CustomerDashboard user={currentUser} role={userRole} orders={globalTransactions} userListings={userListings} setCurrentPage={setCurrentPage} onOpenProductUpload={() => setCurrentPage('addproduct')} onDeleteListing={handleDeleteListing} />
+                  )
+                }
+              />
+              <Route
+                path="/addproduct"
+                element={
+                  canSellOrList ? (
+                    <AddProduct
+                      setCurrentPage={setCurrentPage}
+                      currentUser={currentUser}
+                      userRole={userRole}
+                      defaultSellerType={activeSellerType}
+                    />
+                  ) : (
+                    <Navigate to="/signup" replace />
+                  )
+                }
+              />
+              <Route
+                path="/seller-dashboard"
+                element={currentUser ? <SellerDashboard /> : <Navigate to="/signup" replace />}
+              />
+              <Route
+                path="/promotions"
+                element={currentUser ? <Promotions uploadedItems={userListings} onNavigate={setCurrentPage} /> : <Navigate to="/signup" replace />}
+              />
+              <Route
+                path="/escrow"
+                element={isMerchantOrCeo ? <EscrowTracker transactions={globalTransactions} onNavigate={setCurrentPage} /> : <Navigate to="/signup" replace />}
+              />
+              <Route
+                path="/admin-monitor"
+                element={
+                  !currentUser ? (
+                    <Navigate to="/signup" replace />
+                  ) : isCeo ? (
+                    <AdminActivityMonitor onNavigate={setCurrentPage} />
+                  ) : (
+                    <RoleGuard userDepartment={userDepartment} allowedDepartments={['admin', 'finance', 'support']}>
+                      <AdminActivityMonitor onNavigate={setCurrentPage} />
+                    </RoleGuard>
+                  )
+                }
+              />
+              <Route
+                path="/ceo"
+                element={isCeo ? <CeoDashboard transactions={globalTransactions} items={globalItems} usersList={globalUsersList} userRole={userRole} onNavigate={setCurrentPage} /> : <Navigate to="/" replace />}
+              />
+              <Route
+                path="/chat/:sellerId"
+                element={currentUser ? <BuyerSellerChat allItems={globalItems} /> : <Navigate to="/signup" replace />}
+              />
+              <Route path="/escrow-checkout" element={
+                <EscrowCheckout
+                  cartItems={activeTxPayload ? [activeTxPayload] : cartItems}
+                  onCancel={handleCancelCheckout}
+                  onConfirmPayment={async () => {
+                    if (!auth.currentUser) {
+                      alert('Please log in to complete an Escrow order.');
+                      setCurrentPage('signup');
+                      return;
+                    }
+                    const itemsToCheckOut = activeTxPayload ? [activeTxPayload] : cartItems;
+                    if (itemsToCheckOut.length === 0) {
+                      setCurrentPage('marketplace');
+                      return;
+                    }
+                    const orderTotal = itemsToCheckOut.reduce((sum, item) => sum + (Number(item.price || 0) * Number(item.quantity || 1)), 0);
+                    const firstItem = itemsToCheckOut[0];
+                    const formattedTitle = itemsToCheckOut.length > 1
+                      ? `${firstItem.title} (+${itemsToCheckOut.length - 1} more)`
+                      : `${firstItem.title} (x${firstItem.quantity || 1})`;
+
+                    let affiliateId = null;
+                    try {
+                      const savedRef = JSON.parse(localStorage.getItem('bold_affiliate_ref') || 'null');
+                      if (savedRef?.uid && savedRef.expiry > Date.now() && savedRef.uid !== auth.currentUser.uid && savedRef.uid !== (firstItem.merchantId || firstItem.sellerId)) {
+                        affiliateId = savedRef.uid;
+                      }
+                    } catch (e) {}
+
+                    const commissionRate = Number(firstItem.affiliateCommission || 0);
+                    const affiliateEarnings = affiliateId && commissionRate > 0 ? Math.round((orderTotal * commissionRate) / 100) : 0;
+                    const txRef = 'TX-' + Math.floor(100000 + Math.random() * 900000);
+                    const newTransaction = {
+                      txRef,
+                      title: formattedTitle,
+                      amount: orderTotal,
+                      status: 'In Escrow Vault',
+                      date: new Date().toISOString().split('T')[0],
+                      hub: firstItem.location || 'Lagos Hub',
+                      type: firstItem.category || 'General Commerce',
+                      buyerId: auth.currentUser.uid,
+                      buyerEmail: auth.currentUser.email || 'unknown',
+                      merchantId: firstItem.merchantId || firstItem.sellerId || 'unknown',
+                      affiliateId: affiliateId || null,
+                      affiliateCommissionRate: affiliateId ? commissionRate : 0,
+                      affiliateEarnings,
+                      affiliatePayoutStatus: affiliateEarnings > 0 ? 'Pending Escrow' : 'None',
+                      createdAt: serverTimestamp()
+                    };
+
+                    try {
+                      await addDoc(collection(db, 'transactions'), newTransaction);
+                      logAppActivity(currentUser, 'CHECKOUT_SUCCESS', { transactionId: txRef, totalAmount: orderTotal, itemsCount: itemsToCheckOut.length, affiliateId: affiliateId || null, affiliateEarnings });
+                    } catch (err) {
+                      console.error('Error saving escrow transaction:', err);
+                      alert('Payment recorded locally, but failed to sync to Firestore: ' + err.message);
+                    }
+
                     setActiveTxPayload(null);
-                    setCurrentPage(nav.id);
+                    setCartItems([]);
+                    try {
+                      localStorage.removeItem('bold_cart_items');
+                      localStorage.removeItem('bold_cart');
+                    } catch (e) {}
+                    window.dispatchEvent(new Event('cartUpdated'));
+                    setCurrentPage(isMerchantOrCeo ? 'escrow' : 'dashboard');
                   }}
-                  className={`text-xs font-black px-3 py-2 rounded-xl border-none cursor-pointer transition-colors ${
-                    currentPage === nav.id ? 'bg-[#FF5A00] text-white' : 'bg-slate-900/65 hover:bg-slate-800 text-slate-300'
-                  }`}
-                >
-                  {nav.label}
-                </button>
-              ))}
-
-              {userRole === 'CEO' && (
-                <button 
-                  type="button" 
-                  onClick={() => setCurrentPage('ceo')} 
-                  className="text-xs font-black px-3 py-2 rounded-xl border-none cursor-pointer transition-colors bg-amber-500 text-slate-950 shadow-[0_0_12px_rgba(245,158,11,0.4)]"
-                >
-                  👑 CEO Portal ⚡
-                </button>
-              )}
-
-              <button 
-                type="button" 
-                onClick={() => {
-                  setActiveTxPayload(null);
-                  setCurrentPage('cart');
-                }} 
-                className={`text-xs font-black px-4 py-2 rounded-xl border-none cursor-pointer flex items-center gap-2 transition-colors ${
-                  currentPage === 'cart' ? 'bg-[#FF5A00] text-white' : 'bg-[#0B132B] hover:bg-slate-900 text-slate-200'
-                }`}
-              >
-                🛒 Basket 
-                {totalCartCount > 0 && (
-                  <span className="bg-[#FF5A00] text-white text-[10px] font-black px-2 py-0.5 rounded-full">
-                    {totalCartCount}
-                  </span>
-                )}
-              </button>
-
-              {currentUser ? (
-                <button 
-                  type="button" 
-                  onClick={handleLogout} 
-                  className="text-xs font-black px-3 py-2 rounded-xl border border-red-500/40 text-red-400 bg-red-950/20 hover:bg-red-900/40 cursor-pointer transition-colors"
-                >
-                  🚪 Log Out
-                </button>
-              ) : (
-                <button 
-                  type="button" 
-                  onClick={() => setCurrentPage('signup')} 
-                  className={`text-xs font-black px-3 py-2 rounded-xl border border-slate-700 text-slate-300 bg-slate-900 hover:bg-slate-800 cursor-pointer transition-colors ${
-                    currentPage === 'signup' ? 'bg-[#FF5A00] text-white border-transparent' : ''
-                  }`}
-                >
-                  🔑 Login / Sign Up
-                </button>
-              )}
-            </nav>
-          </div>
-        </header>
-
-        {renderCurrentView()}
+                  onNavigate={(page) => setCurrentPage(page || 'marketplace')}
+                />
+              } />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
+        </ViewErrorBoundary>
       </div>
 
-      <Footer setCurrentPage={setCurrentPage} />
+      {location.pathname !== '/escrow-checkout' && (
+        <Footer setCurrentPage={setCurrentPage} />
+      )}
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <Router>
+      <AppContent />
+    </Router>
   );
 }

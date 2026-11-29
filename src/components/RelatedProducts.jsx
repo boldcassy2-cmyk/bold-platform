@@ -1,65 +1,72 @@
-// src/components/RelatedProducts.jsx
-import React, { useEffect, useState } from 'react';
-import { collection, query, where, limit, getDocs } from 'firebase/firestore';
-// Make sure this points to your actual firebase configuration file path:
-// import { db } from '../firebaseConfig';
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ShoppingBag, MapPin } from 'lucide-react';
 
-export default function RelatedProducts({ currentProductId, subcategoryId }) {
-  const [relatedItems, setRelatedItems] = useState([]);
-  const [loading, setLoading] = useState(true);
+export default function RelatedProductsCarousel({ currentItem, allItems = [], title = "Customers also viewed" }) {
+  const navigate = useNavigate();
 
-  useEffect(() => {
-    async function fetchRelated() {
-      if (!subcategoryId) {
-        setLoading(false);
-        return;
-      }
-      
-      try {
-        /* Uncomment when connected to your live Firestore DB:
-        const q = query(
-          collection(db, "products"),
-          where("subcategoryId", "==", subcategoryId),
-          limit(5)
-        );
-        const snapshot = await getDocs(q);
-        const items = snapshot.docs
-          .map(doc => ({ id: doc.id, ...doc.data() }))
-          .filter(item => item.id !== currentProductId);
-          
-        setRelatedItems(items);
-        */
+  if (!currentItem || !allItems.length) return null;
 
-        // Mock fallback data for instant preview if DB is empty
-        setRelatedItems([
-          { id: '1', title: 'HP Folio i7 Touchscreen', price: 280000, imageUrl: 'https://via.placeholder.com/150' },
-          { id: '2', title: 'Dell Latitude Business Laptop', price: 250000, imageUrl: 'https://via.placeholder.com/150' },
-          { id: '3', title: 'MacBook Pro M1 Clean', price: 650000, imageUrl: 'https://via.placeholder.com/150' },
-          { id: '4', title: 'Lenovo ThinkPad X1 Carbon', price: 320000, imageUrl: 'https://via.placeholder.com/150' },
-        ]);
+  // Algorithm: Find items in the same category, exclude the current item, limit to 8 results
+  const relatedItems = allItems
+    .filter(item => 
+      item.category === currentItem.category && 
+      item.id !== currentItem.id && 
+      item.docId !== currentItem.docId
+    )
+    .slice(0, 8);
 
-      } catch (error) {
-        console.error("Error fetching related items:", error);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchRelated();
-  }, [subcategoryId, currentProductId]);
-
-  if (loading) return <div className="text-sm text-gray-400 my-4">Loading related recommendations...</div>;
   if (relatedItems.length === 0) return null;
 
+  const handleSelect = (item) => {
+    if (item.listing_type === 'classified') {
+      navigate(`/chat/${item.merchantId || item.ownerUid}?item=${item.id}`);
+    } else {
+      // For retail items, you might route them back to the marketplace or a dedicated product page
+      navigate('/marketplace');
+    }
+  };
+
   return (
-    <div className="mt-12 border-t pt-8">
-      <h3 className="text-xl font-bold text-gray-900 mb-6">Related Items You Might Like</h3>
-      <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-4">
-        {relatedItems.map(item => (
-          <div key={item.id} className="bg-white border border-gray-200 rounded-xl p-3 shadow-sm hover:shadow-md transition cursor-pointer">
-            <img src={item.imageUrl} alt={item.title} className="w-full h-36 object-cover rounded-lg mb-3 bg-gray-100" />
-            <h4 className="text-sm font-semibold text-gray-800 truncate mb-1">{item.title}</h4>
-            <p className="text-blue-600 font-bold text-sm">₦{Number(item.price).toLocaleString()}</p>
+    <div className="w-full mt-8 pt-8 border-t border-slate-800">
+      <h3 className="text-lg font-black text-white mb-4 uppercase tracking-wider flex items-center gap-2">
+        <span className="text-[#FF5A00]">✨</span> {title}
+      </h3>
+      
+      {/* Horizontal Scroll Container */}
+      <div className="flex overflow-x-auto gap-4 pb-4 snap-x snap-mandatory hide-scrollbar" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+        {relatedItems.map((item) => (
+          <div 
+            key={item.id || item.docId} 
+            onClick={() => handleSelect(item)}
+            className="flex-none w-48 bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden snap-start cursor-pointer hover:border-[#FF5A00] transition-colors group shadow-lg"
+          >
+            {/* Image Thumbnail */}
+            <div className="h-32 bg-slate-800 flex items-center justify-center overflow-hidden relative">
+              {item.img && item.img !== '📦' ? (
+                <img src={item.img} alt={item.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+              ) : (
+                <span className="text-4xl">📦</span>
+              )}
+              {/* Badge */}
+              <div className="absolute top-2 right-2 px-2 py-1 rounded bg-slate-900/80 backdrop-blur text-[9px] font-black uppercase tracking-wider border border-slate-700">
+                {item.listing_type === 'classified' ? (
+                  <span className="text-blue-400 flex items-center gap-1"><MapPin size={10} /> Local</span>
+                ) : (
+                  <span className="text-[#FF5A00] flex items-center gap-1"><ShoppingBag size={10} /> Retail</span>
+                )}
+              </div>
+            </div>
+            
+            {/* Product Details */}
+            <div className="p-3">
+              <h4 className="text-xs font-bold text-white truncate mb-1 group-hover:text-[#FF5A00] transition-colors">
+                {item.title}
+              </h4>
+              <p className="text-sm font-black text-white">
+                ₦{Number(item.price).toLocaleString()}
+              </p>
+            </div>
           </div>
         ))}
       </div>

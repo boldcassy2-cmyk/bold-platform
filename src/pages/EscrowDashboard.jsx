@@ -1,18 +1,125 @@
-import React from 'react';
+import React, { useState } from 'react';
 
-export default function EscrowDashboard({ currentUser, setCurrentPage }) {
+export default function EscrowDashboard({ transactions = [], onNavigate }) {
+  const [filter, setFilter] = useState('all');
+
+  const totalLocked = transactions
+    .filter(t => t.status !== 'Completed' && t.status !== 'REFUNDED')
+    .reduce((sum, t) => sum + Number(t.price || t.amount || 0), 0);
+
+  const totalReleased = transactions
+    .filter(t => t.status === 'Completed')
+    .reduce((sum, t) => sum + Number(t.price || t.amount || 0), 0);
+
+  const filteredTransactions = transactions.filter(t => {
+    if (filter === 'locked') return t.status !== 'Completed' && t.status !== 'REFUNDED';
+    if (filter === 'completed') return t.status === 'Completed';
+    if (filter === 'disputed') return t.status === 'Disputed' || t.status === 'In Escrow Vault';
+    return true;
+  });
+
   return (
-    <div className="bg-[#0B132B] min-h-[60vh] text-white p-6 rounded-2xl border border-slate-800">
-      <h2 className="text-xl font-black mb-2 flex items-center gap-2">
-        <span>🛡️</span> Escrow Operations Telemetry
-      </h2>
-      <p className="text-sm text-slate-400 mb-6">
-        Authorized staff inspection, milestone tracking, and dispute mediation center.
-      </p>
-      
-      <div className="bg-slate-900/50 p-6 rounded-xl border border-slate-800 text-center">
-        <p className="text-xs font-mono text-emerald-400 mb-2">● System Status: Operational</p>
-        <p className="text-xs text-slate-400">Connected user: {currentUser?.email || 'Staff Member'}</p>
+    <div className="max-w-6xl mx-auto px-4 py-8 text-white space-y-8">
+      {/* Header Banner */}
+      <div className="bg-[#16223F] border border-slate-800 rounded-2xl p-6 shadow-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h1 className="text-2xl font-black">🏦 Escrow Financial Dashboard</h1>
+          <p className="text-xs text-slate-400 mt-1">Real-time metrics on platform liquidity, secure vaults, and escrow settlements.</p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigate && onNavigate('escrow-tracker')}
+            className="text-xs bg-[#FF5A00] hover:bg-orange-600 px-4 py-2.5 rounded-xl font-bold cursor-pointer transition"
+          >
+            🔒 View Escrow Tracker
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate && onNavigate('marketplace')}
+            className="text-xs bg-slate-900 border border-slate-700 px-3 py-2.5 rounded-xl text-slate-300 hover:bg-slate-800 cursor-pointer"
+          >
+            ← Marketplace
+          </button>
+        </div>
+      </div>
+
+      {/* Metrics Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+        <div className="bg-[#16223F] border border-slate-800 p-6 rounded-2xl shadow-xl space-y-2">
+          <span className="text-xs font-mono text-slate-400">Total Funds in Vault (Locked)</span>
+          <h2 className="text-2xl font-black text-[#FF5A00]">₦{totalLocked.toLocaleString()}</h2>
+          <p className="text-[11px] text-slate-500">Secured pending buyer delivery confirmation</p>
+        </div>
+        <div className="bg-[#16223F] border border-slate-800 p-6 rounded-2xl shadow-xl space-y-2">
+          <span className="text-xs font-mono text-slate-400">Successfully Released</span>
+          <h2 className="text-2xl font-black text-emerald-400">₦{totalReleased.toLocaleString()}</h2>
+          <p className="text-[11px] text-slate-500">Disbursed to verified merchants</p>
+        </div>
+        <div className="bg-[#16223F] border border-slate-800 p-6 rounded-2xl shadow-xl space-y-2">
+          <span className="text-xs font-mono text-slate-400">Total Tracked Items</span>
+          <h2 className="text-2xl font-black text-blue-400">{transactions.length}</h2>
+          <p className="text-[11px] text-slate-500">Across all platform categories</p>
+        </div>
+      </div>
+
+      {/* Filter Tabs & Transactions Table */}
+      <div className="bg-[#16223F] border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-800 pb-4">
+          <h3 className="font-bold text-sm">Vault Ledger</h3>
+          <div className="flex gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-700 text-xs font-bold">
+            <button
+              onClick={() => setFilter('all')}
+              className={`px-3 py-1.5 rounded-lg transition ${filter === 'all' ? 'bg-[#FF5A00] text-white' : 'text-slate-400 hover:text-white'}`}
+            >
+              All
+            </button>
+            <button
+              onClick={() => setFilter('locked')}
+              className={`px-3 py-1.5 rounded-lg transition ${filter === 'locked' ? 'bg-[#FF5A00] text-white' : 'text-slate-400 hover:text-white'}`}
+            >
+              Locked
+            </button>
+            <button
+              onClick={() => setFilter('completed')}
+              className={`px-3 py-1.5 rounded-lg transition ${filter === 'completed' ? 'bg-[#FF5A00] text-white' : 'text-slate-400 hover:text-white'}`}
+            >
+              Completed
+            </button>
+            <button
+              onClick={() => setFilter('disputed')}
+              className={`px-3 py-1.5 rounded-lg transition ${filter === 'disputed' ? 'bg-[#FF5A00] text-white' : 'text-slate-400 hover:text-white'}`}
+            >
+              Disputed
+            </button>
+          </div>
+        </div>
+
+        {filteredTransactions.length === 0 ? (
+          <div className="text-center py-12 text-slate-400 text-xs font-mono">
+            📦 No transactions match this filter category.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {filteredTransactions.map(tx => (
+              <div key={tx.id} className="p-4 bg-slate-900/60 border border-slate-800 rounded-xl flex justify-between items-center">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs text-[#FF5A00] font-bold">{tx.id}</span>
+                    <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300">
+                      {tx.status || 'Active Vault'}
+                    </span>
+                  </div>
+                  <h4 className="font-bold text-sm mt-1">{tx.title || tx.productName}</h4>
+                </div>
+                <div className="text-right">
+                  <p className="font-extrabold text-sm text-[#FF5A00]">₦{Number(tx.price || tx.amount || 0).toLocaleString()}</p>
+                  <p className="text-[10px] text-slate-500 font-mono mt-0.5">{tx.sellerName || 'Bold Merchant'}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

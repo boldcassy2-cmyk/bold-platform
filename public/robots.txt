@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Allow: /marketplace
+Allow: /info/
+Disallow: /ceo
+Disallow: /admin-monitor
+Disallow: /escrow-checkout
+Disallow: /cart
+Disallow: /dashboard
+Disallow: /seller-dashboard
+
+Sitemap: https://thebold.com.ng/sitemap.xml

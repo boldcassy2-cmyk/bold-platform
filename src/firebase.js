@@ -4,6 +4,7 @@ import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import { getDatabase } from "firebase/database";
+import { getFunctions } from "firebase/functions"; // <-- Added Functions import
 
 const firebaseConfig = {
   apiKey: "AIzaSyCZTJ9K0c9CKshUoOXYRDAupR2w9yb8Lq4",
@@ -22,5 +23,6 @@ export const auth = getAuth(app);
 export const db = getFirestore(app);
 export const storage = getStorage(app);
 export const rtdb = getDatabase(app);
+export const functions = getFunctions(app); // <-- Added Functions export
 
 export default app;

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { auth } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
+import { ShieldCheck, Lock, ArrowLeft, Package, Sparkles } from 'lucide-react';
 
 export default function EscrowCheckout({ cartItems = [], onCancel, onConfirmPayment, onNavigate }) {
   const [currentUser, setCurrentUser] = useState(auth?.currentUser);
@@ -19,7 +20,7 @@ export default function EscrowCheckout({ cartItems = [], onCancel, onConfirmPaym
   // Self-healing fallback: If cart is empty, use a safe default item so it never locks at ₦0
   const activeItems = (cartItems && cartItems.length > 0) 
     ? cartItems 
-    : [{ id: 'fallback-item', title: 'Verified Escrow Package (Lagos Hub)', price: 105000, quantity: 1, img: '📦' }];
+    : [{ id: 'fallback-item', title: 'Verified Escrow Package (Lagos Hub)', price: 100000, quantity: 1, img: '📦', location: 'Lagos Hub' }];
 
   // Robust price parser to handle numbers, strings with commas, and currency symbols safely
   const parsePrice = (val) => {
@@ -69,15 +70,17 @@ export default function EscrowCheckout({ cartItems = [], onCancel, onConfirmPaym
             ? `${activeItems[0].title} (x${activeItems[0].quantity || 1})`
             : `${activeItems.length} items bundle (${activeItems[0]?.title || 'Multi-item'})`;
 
-          onConfirmPayment({
-            id: response.reference || ('TX-' + Math.floor(1000 + Math.random() * 9000)),
-            title: itemSummary,
-            amount: totalAmountInNaira,
-            status: 'In Escrow Vault',
-            date: new Date().toISOString().split('T')[0],
-            hub: 'Lagos Hub',
-            items: activeItems
-          });
+          if (typeof onConfirmPayment === 'function') {
+            onConfirmPayment({
+              id: response.reference || ('TX-' + Math.floor(1000 + Math.random() * 9000)),
+              title: itemSummary,
+              amount: totalAmountInNaira,
+              status: 'In Escrow Vault',
+              date: new Date().toISOString().split('T')[0],
+              hub: activeItems[0]?.location || 'Lagos Hub',
+              items: activeItems
+            });
+          }
         },
         onClose: function() {
           setLoading(false);
@@ -93,17 +96,25 @@ export default function EscrowCheckout({ cartItems = [], onCancel, onConfirmPaym
   };
 
   return (
-    <div className="max-w-3xl mx-auto my-8 px-4 text-white font-sans text-left">
-      <div className="bg-[#16223F] p-8 rounded-3xl border border-slate-800 shadow-2xl space-y-6">
-        <div className="flex justify-between items-center border-b border-slate-800 pb-4">
+    <div className="min-h-screen bg-[#060B19] py-12 px-4 sm:px-6 lg:px-8 text-white font-sans relative overflow-hidden flex items-center justify-center">
+      
+      {/* Background Ambient Glow */}
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-[#FF5A00]/10 blur-[150px] rounded-full pointer-events-none"></div>
+
+      <div className="max-w-2xl w-full bg-[#0D152D] p-8 md:p-10 rounded-[2.5rem] border border-white/[0.05] shadow-2xl relative z-10 space-y-8 backdrop-blur-xl">
+        
+        {/* Header */}
+        <div className="flex justify-between items-center border-b border-white/[0.06] pb-6">
           <div>
-            <span className="text-[10px] font-black tracking-widest text-[#FF5A00] uppercase">Secure Gateway</span>
-            <h2 className="text-2xl font-black mt-1">Escrow Deposit Checkout</h2>
+            <div className="flex items-center gap-1.5 text-[10px] font-black tracking-widest text-[#FF5A00] uppercase mb-1">
+              <Lock size={12} /> Secure Vault Gateway
+            </div>
+            <h2 className="text-3xl font-black text-white tracking-tight">Escrow Deposit Checkout</h2>
           </div>
           <button 
             type="button"
             onClick={onCancel}
-            className="text-xs font-bold text-slate-400 hover:text-white bg-slate-900/60 px-3 py-1.5 rounded-xl border border-slate-700 cursor-pointer transition-all"
+            className="text-xs font-bold text-slate-400 hover:text-white bg-white/[0.03] hover:bg-white/[0.08] px-4 py-2 rounded-xl border border-white/[0.05] transition-all cursor-pointer"
           >
             ✕ Cancel
           </button>
@@ -111,23 +122,29 @@ export default function EscrowCheckout({ cartItems = [], onCancel, onConfirmPaym
 
         {/* Order Summary List */}
         <div className="space-y-3">
-          <h3 className="text-xs font-black uppercase tracking-wider text-slate-400">Checkout Items</h3>
-          <div className="space-y-2 max-h-60 overflow-y-auto pr-2">
+          <h3 className="text-xs font-black uppercase tracking-widest text-slate-400">Checkout Items</h3>
+          <div className="space-y-3 max-h-72 overflow-y-auto pr-2 custom-scrollbar">
             {activeItems.map((item, idx) => {
               const unitPrice = parsePrice(item.price);
               const qty = Number(item.quantity || 1);
               const lineTotal = unitPrice * qty;
 
               return (
-                <div key={idx} className="flex justify-between items-center bg-[#0B132B] p-4 rounded-2xl border border-slate-800/80">
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl">{item.img || '📦'}</span>
+                <div key={item.id || idx} className="flex justify-between items-center bg-white/[0.02] p-4 rounded-2xl border border-white/[0.04]">
+                  <div className="flex items-center gap-4">
+                    <div className="w-14 h-14 bg-[#060B19] rounded-xl overflow-hidden shrink-0 flex items-center justify-center border border-white/5">
+                      {item.img && item.img.startsWith('http') ? (
+                         <img src={item.img} alt={item.title} className="w-full h-full object-cover" />
+                      ) : (
+                         <span className="text-2xl">{item.img || '📦'}</span>
+                      )}
+                    </div>
                     <div>
-                      <h4 className="font-bold text-sm text-white">{item.title}</h4>
-                      <p className="text-[11px] text-slate-400">Qty: {qty} | {item.location || 'Lagos Hub'}</p>
+                      <h4 className="font-bold text-sm text-slate-200 line-clamp-1">{item.title}</h4>
+                      <p className="text-xs text-slate-400 mt-0.5">Qty: {qty} • {item.location || 'Lagos Hub'}</p>
                     </div>
                   </div>
-                  <span className="font-mono font-black text-[#FF5A00]">
+                  <span className="font-mono font-black text-[#FF5A00] text-base whitespace-nowrap ml-4">
                     ₦{lineTotal.toLocaleString()}
                   </span>
                 </div>
@@ -136,13 +153,15 @@ export default function EscrowCheckout({ cartItems = [], onCancel, onConfirmPaym
           </div>
         </div>
 
-        {/* Total Calculation */}
-        <div className="bg-[#0B132B] p-5 rounded-2xl border border-slate-800 flex justify-between items-center">
+        {/* Total Calculation & Escrow Assurance */}
+        <div className="bg-gradient-to-r from-emerald-500/10 to-transparent p-5 rounded-2xl border border-emerald-500/20 flex justify-between items-center">
           <div>
-            <p className="text-xs text-slate-400 font-bold uppercase">Total Escrow Allocation</p>
-            <p className="text-[10px] text-emerald-400 mt-0.5">🔒 Secured until delivery inspection</p>
+            <p className="text-xs text-slate-300 font-bold uppercase tracking-wide">Total Escrow Allocation</p>
+            <p className="text-xs text-emerald-400 font-medium mt-1 flex items-center gap-1">
+              <ShieldCheck size={14} /> Secured in vault until delivery inspection
+            </p>
           </div>
-          <span className="text-2xl font-mono font-black text-white">
+          <span className="text-2xl md:text-3xl font-mono font-black text-white tracking-tight">
             ₦{totalAmountInNaira.toLocaleString()}
           </span>
         </div>
@@ -152,11 +171,11 @@ export default function EscrowCheckout({ cartItems = [], onCancel, onConfirmPaym
           type="button"
           onClick={handlePaystackPayment}
           disabled={loading || totalAmountInNaira === 0}
-          className="w-full bg-[#FF5A00] hover:bg-[#e05000] text-white font-black py-4 rounded-2xl transition-all shadow-[0_4px_20px_rgba(255,90,0,0.4)] disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2 text-sm uppercase tracking-wider border-none"
+          className="w-full bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 text-slate-950 font-black py-4 rounded-2xl transition-all shadow-[0_0_30px_rgba(16,185,129,0.3)] hover:shadow-[0_0_40px_rgba(16,185,129,0.5)] disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2 text-sm uppercase tracking-wider border-none hover:scale-[1.01]"
         >
           {loading ? (
             <>
-              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+              <div className="w-5 h-5 border-2 border-slate-950 border-t-transparent rounded-full animate-spin"></div>
               Initializing Paystack Gateway...
             </>
           ) : (

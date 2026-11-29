@@ -1,431 +1,667 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { db } from '../firebase';
+import { collection, onSnapshot, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import AdminActivityMonitor from './AdminActivityMonitor';
+import {
+  ShieldCheck,
+  Flag,
+  CheckCircle2,
+  Trash2,
+  XCircle,
+  Package,
+  Users,
+  DollarSign,
+  AlertTriangle,
+  ArrowLeft,
+  Clock,
+  Building2,
+  Activity,
+  ChevronRight
+} from 'lucide-react';
 
-export default function CeoDashboard({ 
-  transactions = [], 
-  setTransactions, 
-  items = [], 
-  usersList = [], 
-  setUsersList, 
-  staffLogs = [], 
-  userRole,
-  setCurrentPage 
+const DEPARTMENTS = [
+  {
+    id: 'admin',
+    name: 'Administration & Trust',
+    lead: 'CEO / Executive Office',
+    scope: 'Platform governance, KYC verification, account suspensions & dispute overrides.',
+    badge: 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+  },
+  {
+    id: 'finance',
+    name: 'Finance & Escrow Vault',
+    lead: 'Escrow Operations',
+    scope: 'Merchant escrow holds, delivery payout releases, and bank settlement reconciliation.',
+    badge: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+  },
+  {
+    id: 'support',
+    name: 'Customer Support & Moderation',
+    lead: 'Trust & Safety Desk',
+    scope: 'Buyer scam reports, listing takedowns, and solo seller safety escalations.',
+    badge: 'bg-blue-500/15 text-blue-400 border-blue-500/30'
+  },
+  {
+    id: 'logistics',
+    name: 'Regional Fulfillment Hubs',
+    lead: 'Lagos • Abuja • Port Harcourt',
+    scope: 'Merchant order inspection, hub drop-offs, and verified dispatch coordination.',
+    badge: 'bg-purple-500/15 text-purple-400 border-purple-500/30'
+  }
+];
+
+export default function CeoDashboard({
+  transactions = [],
+  items = [],
+  usersList = [],
+  onNavigate
 }) {
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState('escrow'); // 'escrow' | 'reports' | 'departments' | 'activity' | 'inventory'
+  const [selectedDepartment, setSelectedDepartment] = useState(null);
+  const [reports, setReports] = useState([]);
+  const [loadingReports, setLoadingReports] = useState(true);
+  const [actionBusyId, setActionBusyId] = useState(null);
 
-  // New Staff Form States
-  const [newStaffEmail, setNewStaffEmail] = useState('');
-  const [newStaffName, setNewStaffName] = useState('');
-  const [newStaffDepartment, setNewStaffDepartment] = useState('finance');
-  const [staffCreationStatus, setStaffCreationStatus] = useState(null);
-
-  const totalVolume = transactions.reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
-  const activeEscrowCount = transactions.filter(tx => tx.status === 'In Escrow Vault').length;
-
-  const handleCreateStaff = (e) => {
-    e.preventDefault();
-    if (!newStaffEmail || !newStaffName) return;
-
-    const newStaffMember = {
-      id: 'usr-' + Date.now(),
-      name: newStaffName,
-      email: newStaffEmail,
-      role: 'STAFF',
-      department: newStaffDepartment,
-      status: 'Active',
-      idCardStatus: 'Pending', // ID card tracking status
-      dateAdded: new Date().toISOString()
-    };
-
-    if (typeof setUsersList === 'function') {
-      setUsersList(prev => [newStaffMember, ...prev]);
-    } else {
-      usersList.unshift(newStaffMember);
+  useEffect(() => {
+    if (!db) {
+      setLoadingReports(false);
+      return;
     }
 
-    setStaffCreationStatus(`Successfully provisioned account for ${newStaffName} (${newStaffDepartment.toUpperCase()})`);
-    setNewStaffEmail('');
-    setNewStaffName('');
-    setTimeout(() => setStaffCreationStatus(null), 4000);
-  };
+    const unsubscribe = onSnapshot(
+      collection(db, 'reports'),
+      (snapshot) => {
+        const fetched = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...d.data()
+        }));
 
-  const toggleIdCardStatus = (index) => {
-    if (typeof setUsersList === 'function') {
-      setUsersList(prev => prev.map((usr, i) => {
-        if (i === index) {
-          const nextStatus = usr.idCardStatus === 'Issued' ? 'Pending' : 'Issued';
-          return { ...usr, idCardStatus: nextStatus };
-        }
-        return usr;
-      }));
+        fetched.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+        setReports(fetched);
+        setLoadingReports(false);
+      },
+      (error) => {
+        console.error('Error listening to reports:', error);
+        setLoadingReports(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, []);
+
+  const pendingReportsCount = reports.filter((r) => (r.status || 'Pending') === 'Pending').length;
+  const totalEscrowVolume = transactions.reduce((sum, tx) => sum + Number(tx.amount || tx.price || 0), 0);
+
+  // Live Firestore Escrow Release
+  const handleReleaseEscrow = async (tx) => {
+    const targetDocId = tx.docId || tx.id;
+    if (!targetDocId) return;
+
+    setActionBusyId(targetDocId);
+    try {
+      await updateDoc(doc(db, 'transactions', targetDocId), {
+        status: 'Completed',
+        releasedAt: new Date().toISOString()
+      });
+    } catch (err) {
+      console.error('Error releasing escrow payout:', err);
+      alert('Failed to release escrow: ' + err.message);
+    } finally {
+      setActionBusyId(null);
     }
   };
 
-  const handleLockTerminal = () => {
-    localStorage.removeItem('bold_ceo_auth');
-    if (typeof setCurrentPage === 'function') {
-      setCurrentPage('marketplace');
+  const handleTakedownAndResolve = async (report) => {
+    if (
+      !window.confirm(
+        `Delete "${report.productTitle}" from the marketplace and mark this report as Resolved?`
+      )
+    ) {
+      return;
+    }
+
+    setActionBusyId(report.id);
+    try {
+      if (report.productId) {
+        await deleteDoc(doc(db, 'products', report.productId));
+      }
+      await updateDoc(doc(db, 'reports', report.id), {
+        status: 'Resolved',
+        resolutionAction: 'Listing Removed by CEO',
+        resolvedAt: new Date().toISOString()
+      });
+    } catch (err) {
+      console.error('Error taking down listing:', err);
+      alert('Failed to complete takedown: ' + err.message);
+    } finally {
+      setActionBusyId(null);
     }
   };
+
+  const handleDismissReport = async (reportId) => {
+    setActionBusyId(reportId);
+    try {
+      await updateDoc(doc(db, 'reports', reportId), {
+        status: 'Dismissed',
+        resolutionAction: 'Dismissed by CEO',
+        resolvedAt: new Date().toISOString()
+      });
+    } catch (err) {
+      console.error('Error dismissing report:', err);
+      alert('Failed to dismiss report.');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleDeleteReport = async (reportId) => {
+    if (!window.confirm('Permanently delete this report log?')) return;
+    setActionBusyId(reportId);
+    try {
+      await deleteDoc(doc(db, 'reports', reportId));
+    } catch (err) {
+      console.error('Error deleting report:', err);
+      alert('Failed to delete report.');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const activeDeptObj = DEPARTMENTS.find((d) => d.id === selectedDepartment);
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 py-6 text-slate-100 space-y-6 pb-32 font-sans">
-      
-      {/* =========================================================
-          1. CEO COMMAND TOP BANNER
-      ========================================================= */}
-      <div className="bg-[#131921] border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-[#ff9900]/10 rounded-full blur-3xl pointer-events-none"></div>
-        
-        <div className="space-y-1.5 z-10">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#ff9900] bg-[#ff9900]/10 px-2.5 py-0.5 rounded border border-[#ff9900]/30">
-              👑 Master Authority Clearance
+    <div className="min-h-screen bg-[#060B19] py-10 px-4 sm:px-6 lg:px-8 text-white">
+      <div className="max-w-7xl mx-auto space-y-8">
+        {/* Header */}
+        <div className="bg-[#0D152D] border border-white/[0.05] rounded-[2.5rem] p-8 shadow-2xl flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-72 h-72 bg-amber-500/10 blur-[90px] rounded-full pointer-events-none"></div>
+
+          <div className="space-y-1 z-10">
+            <span className="text-[11px] font-black uppercase tracking-widest text-amber-400 bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full">
+              👑 Executive Command Center
             </span>
-            <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950 px-2 py-0.5 rounded border border-emerald-900">
-              ● Live Protocol
-            </span>
+            <h1 className="text-3xl md:text-4xl font-black tracking-tight mt-2">
+              Bold.ng CEO Dashboard
+            </h1>
+            <p className="text-slate-400 text-sm">
+              Oversee Merchant Escrow releases, moderate buyer scam reports, manage departments, and monitor live activity.
+            </p>
           </div>
 
-          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-white tracking-tight">
-            CEO Command & Control Center
-          </h1>
-          
-          <p className="text-slate-400 text-xs font-mono">
-            Total Oversight: Finance, Logistics, HR, Inspection, & Staff Telemetry
-          </p>
+          <div className="flex flex-wrap items-center gap-3 z-10">
+            <button
+              type="button"
+              onClick={() => setActiveTab('activity')}
+              className="flex items-center gap-2 text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 px-4 py-2.5 rounded-xl text-amber-300 cursor-pointer transition-colors"
+            >
+              <Activity size={14} /> Admin Activity Monitor
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate && onNavigate('marketplace')}
+              className="flex items-center gap-2 text-xs font-bold bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 px-4 py-2.5 rounded-xl text-slate-300 cursor-pointer transition-colors"
+            >
+              <ArrowLeft size={14} /> Marketplace
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-3 z-10 w-full lg:w-auto flex-wrap">
-          <div className="bg-[#161f2d] px-4 py-3 rounded-xl border border-slate-800 text-left">
-            <span className="text-[10px] text-slate-400 block uppercase font-mono">Total Volume</span>
-            <span className="text-sm font-bold text-emerald-400 font-mono">₦{totalVolume.toLocaleString()}</span>
+        {/* KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="bg-[#0D152D] border border-white/[0.05] rounded-3xl p-6 shadow-xl">
+            <div className="flex items-center justify-between text-slate-400 text-xs font-bold uppercase tracking-wider">
+              <span>Escrow Volume</span>
+              <DollarSign size={18} className="text-emerald-400" />
+            </div>
+            <p className="text-3xl font-black mt-3 font-mono">₦{totalEscrowVolume.toLocaleString()}</p>
+            <p className="text-xs text-slate-500 mt-1">{transactions.length} merchant orders</p>
           </div>
-          <div className="bg-[#161f2d] px-4 py-3 rounded-xl border border-slate-800 text-left">
-            <span className="text-[10px] text-slate-400 block uppercase font-mono">Active Escrows</span>
-            <span className="text-sm font-bold text-[#ff9900] font-mono">{activeEscrowCount}</span>
-          </div>
-          
-          <button
-            type="button"
-            onClick={handleLockTerminal}
-            className="bg-red-950 hover:bg-red-900 text-red-400 border border-red-900 text-xs font-mono font-bold px-4 py-3 rounded-xl transition cursor-pointer flex items-center gap-1.5 shadow-md"
-            title="Lock terminal and clear session"
-          >
-            <span>🔒</span> Lock Terminal
-          </button>
-        </div>
-      </div>
 
-      {/* =========================================================
-          2. DEPARTMENTAL & STAFF NAVIGATION TABS
-      ========================================================= */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-800 pb-4">
-        {[
-          { id: 'overview', label: '📊 Executive Overview' },
-          { id: 'finance', label: '💰 Finance Dashboard' },
-          { id: 'logistics', label: '🚚 Logistics & Hubs' },
-          { id: 'hr', label: '👥 HR & Staff Directory' },
-          { id: 'inspection', label: '🔍 Inspection & Quality' },
-          { id: 'telemetry', label: '⚡ Security Audit Logs' },
-        ].map((tab) => (
+          <div className="bg-[#0D152D] border border-white/[0.05] rounded-3xl p-6 shadow-xl">
+            <div className="flex items-center justify-between text-slate-400 text-xs font-bold uppercase tracking-wider">
+              <span>Pending Scam Reports</span>
+              <Flag size={18} className="text-red-400" />
+            </div>
+            <p className="text-3xl font-black mt-3 font-mono text-red-400">{pendingReportsCount}</p>
+            <p className="text-xs text-slate-500 mt-1">{reports.length} total reports logged</p>
+          </div>
+
+          <div className="bg-[#0D152D] border border-white/[0.05] rounded-3xl p-6 shadow-xl">
+            <div className="flex items-center justify-between text-slate-400 text-xs font-bold uppercase tracking-wider">
+              <span>Active Listings</span>
+              <Package size={18} className="text-[#FF5A00]" />
+            </div>
+            <p className="text-3xl font-black mt-3 font-mono">{items.length}</p>
+            <p className="text-xs text-slate-500 mt-1">Merchant & Solo items</p>
+          </div>
+
+          <div className="bg-[#0D152D] border border-white/[0.05] rounded-3xl p-6 shadow-xl">
+            <div className="flex items-center justify-between text-slate-400 text-xs font-bold uppercase tracking-wider">
+              <span>Departments & Accounts</span>
+              <Building2 size={18} className="text-blue-400" />
+            </div>
+            <p className="text-3xl font-black mt-3 font-mono">{DEPARTMENTS.length}</p>
+            <p className="text-xs text-slate-500 mt-1">{usersList.length} registered accounts</p>
+          </div>
+        </div>
+
+        {/* Navigation Tabs */}
+        <div className="flex flex-wrap gap-2 bg-[#0D152D] p-2 rounded-2xl border border-white/[0.05] w-fit">
           <button
-            key={tab.id}
             type="button"
-            onClick={() => setActiveTab(tab.id)}
-            className={`text-xs font-bold px-4 py-2.5 rounded-xl transition cursor-pointer ${
-              activeTab === tab.id 
-                ? 'bg-[#ffd814] text-[#0f1111] shadow-md font-extrabold' 
-                : 'bg-[#131921] hover:bg-slate-800 text-slate-300 border border-slate-800'
+            onClick={() => setActiveTab('escrow')}
+            className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-2 ${
+              activeTab === 'escrow' ? 'bg-[#FF5A00] text-white shadow-lg' : 'text-slate-400 hover:text-white'
             }`}
           >
-            {tab.label}
+            <ShieldCheck size={15} /> Escrow Vault ({transactions.length})
           </button>
-        ))}
-      </div>
 
-      {/* =========================================================
-          3. TAB CONTENT DISPLAY
-      ========================================================= */}
-      <div className="space-y-6">
-        
-        {/* OVERVIEW TAB */}
-        {activeTab === 'overview' && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-[#131921] p-5 rounded-2xl border border-slate-800 shadow-md hover:border-slate-700 transition space-y-3">
-              <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">Total Platform Catalog</span>
-              <p className="text-2xl font-bold text-white font-mono">{items.length} Active Items</p>
-              <button 
-                type="button" 
-                onClick={() => setActiveTab('finance')}
-                className="text-xs text-[#0066c0] font-bold hover:underline bg-transparent border-none cursor-pointer block pt-1"
-              >
-                View Financial Logs →
-              </button>
-            </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('reports')}
+            className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-2 ${
+              activeTab === 'reports' ? 'bg-red-600 text-white shadow-lg' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Flag size={15} /> Scam Reports
+            {pendingReportsCount > 0 && (
+              <span className="bg-white text-red-600 text-[10px] font-black px-2 py-0.5 rounded-full">
+                {pendingReportsCount}
+              </span>
+            )}
+          </button>
 
-            <div className="bg-[#131921] p-5 rounded-2xl border border-slate-800 shadow-md hover:border-slate-700 transition space-y-3">
-              <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">Total Registered Users</span>
-              <p className="text-2xl font-bold text-white font-mono">{usersList.length} Accounts</p>
-              <button 
-                type="button" 
-                onClick={() => setActiveTab('hr')}
-                className="text-xs text-[#0066c0] font-bold hover:underline bg-transparent border-none cursor-pointer block pt-1"
-              >
-                Inspect HR Directory →
-              </button>
-            </div>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('departments');
+              setSelectedDepartment(null);
+            }}
+            className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-2 ${
+              activeTab === 'departments' ? 'bg-[#FF5A00] text-white shadow-lg' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Building2 size={15} /> Departments ({DEPARTMENTS.length})
+          </button>
 
-            <div className="bg-[#131921] p-5 rounded-2xl border border-slate-800 shadow-md hover:border-slate-700 transition space-y-3">
-              <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">Staff Action Audit Trail</span>
-              <p className="text-2xl font-bold text-white font-mono">{staffLogs.length} Actions Logged</p>
-              <button 
-                type="button" 
-                onClick={() => setActiveTab('telemetry')}
-                className="text-xs text-[#0066c0] font-bold hover:underline bg-transparent border-none cursor-pointer block pt-1"
-              >
-                View Telemetry →
-              </button>
-            </div>
-          </div>
-        )}
+          <button
+            type="button"
+            onClick={() => setActiveTab('activity')}
+            className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-2 ${
+              activeTab === 'activity' ? 'bg-emerald-600 text-white shadow-lg' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Activity size={15} /> Activity Monitor
+          </button>
 
-        {/* FINANCE TAB */}
-        {activeTab === 'finance' && (
-          <div className="bg-[#131921] p-6 rounded-2xl border border-slate-800 shadow-xl space-y-4">
-            <div>
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <span>💰</span> Finance Department Vault & Ledger
-              </h2>
-              <p className="text-xs text-slate-400 mt-0.5">Monitoring all escrow disbursements, gateway inflows, and revenue collections.</p>
-            </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('inventory')}
+            className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-2 ${
+              activeTab === 'inventory' ? 'bg-[#FF5A00] text-white shadow-lg' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Package size={15} /> All Listings ({items.length})
+          </button>
+        </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-slate-300 border-collapse">
-                <thead>
-                  <tr className="bg-[#161f2d] border-b border-slate-800 text-slate-400 uppercase tracking-wider font-mono">
-                    <th className="py-3 px-4">TX ID</th>
-                    <th className="py-3 px-4">Description</th>
-                    <th className="py-3 px-4">Amount</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Date</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/80">
-                  {transactions.map((tx, idx) => (
-                    <tr key={idx} className="hover:bg-slate-900/50 transition">
-                      <td className="py-3 px-4 font-mono font-bold text-[#ff9900]">{tx.id}</td>
-                      <td className="py-3 px-4 text-white font-medium">{tx.title}</td>
-                      <td className="py-3 px-4 font-mono font-bold text-white">₦{Number(tx.amount || 0).toLocaleString()}</td>
-                      <td className="py-3 px-4">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase font-mono ${
-                          tx.status === 'Completed' ? 'bg-emerald-950 text-emerald-400 border border-emerald-900' : 'bg-amber-950 text-amber-400 border border-amber-900'
-                        }`}>
-                          {tx.status}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 font-mono text-slate-400">{tx.date}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+        {/* TAB 1: ESCROW VAULT */}
+        {activeTab === 'escrow' && (
+          <div className="bg-[#0D152D] border border-white/[0.05] rounded-[2rem] p-6 sm:p-8 shadow-2xl space-y-4">
+            <h2 className="text-xl font-black flex items-center gap-2">
+              <ShieldCheck className="text-[#FF5A00]" size={22} /> Merchant Escrow Payout Queue
+            </h2>
 
-        {/* LOGISTICS TAB */}
-        {activeTab === 'logistics' && (
-          <div className="bg-[#131921] p-6 rounded-2xl border border-slate-800 shadow-xl space-y-4">
-            <div>
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <span>🚚</span> Logistics Hubs & Dispatch Operations
-              </h2>
-              <p className="text-xs text-slate-400 mt-0.5">Manage regional fulfillment hubs (Lagos Hub, Abuja Node) and delivery statuses.</p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="bg-[#161f2d] p-4 rounded-xl border border-slate-800 space-y-2">
-                <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">● Lagos Central Hub</span>
-                <p className="text-xs text-slate-300">Active Dispatch Officers: <strong className="text-white">4</strong></p>
-                <p className="text-xs text-slate-300">Status: <strong className="text-emerald-400">Operational & Fully Synchronized</strong></p>
-              </div>
-
-              <div className="bg-[#161f2d] p-4 rounded-xl border border-slate-800 space-y-2">
-                <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">● Abuja Regional Node</span>
-                <p className="text-xs text-slate-300">Active Dispatch Officers: <strong className="text-white">2</strong></p>
-                <p className="text-xs text-slate-300">Status: <strong className="text-emerald-400">Operational & Fully Synchronized</strong></p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* HR TAB */}
-        {activeTab === 'hr' && (
-          <div className="space-y-6">
-            {/* Provision Staff Card */}
-            <div className="bg-[#131921] border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
-              <div>
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <span>⚡</span> Provision New Staff Account
-                </h3>
-                <p className="text-xs text-slate-400 mt-0.5">Create operational credentials and assign departmental clearance.</p>
-              </div>
-
-              {staffCreationStatus && (
-                <div className="bg-emerald-950/60 border border-emerald-900 text-emerald-300 text-xs px-4 py-3 rounded-xl">
-                  {staffCreationStatus}
-                </div>
-              )}
-
-              <form onSubmit={handleCreateStaff} className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-                <div>
-                  <label className="block text-[10px] font-mono text-slate-400 uppercase mb-1">Staff Name</label>
-                  <input 
-                    type="text" 
-                    placeholder="e.g. John Doe"
-                    value={newStaffName} 
-                    onChange={(e) => setNewStaffName(e.target.value)}
-                    required
-                    className="w-full bg-[#161f2d] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#ff9900]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[10px] font-mono text-slate-400 uppercase mb-1">Email Address</label>
-                  <input 
-                    type="email" 
-                    placeholder="staff@bold.ng"
-                    value={newStaffEmail} 
-                    onChange={(e) => setNewStaffEmail(e.target.value)}
-                    required
-                    className="w-full bg-[#161f2d] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#ff9900]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[10px] font-mono text-slate-400 uppercase mb-1">Department Scope</label>
-                  <select 
-                    value={newStaffDepartment} 
-                    onChange={(e) => setNewStaffDepartment(e.target.value)}
-                    className="w-full bg-[#161f2d] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#ff9900]"
-                  >
-                    <option value="finance">Finance Vault</option>
-                    <option value="inspection">Inspection Hub</option>
-                    <option value="support">Customer Support</option>
-                    <option value="delivery">Logistics & Delivery</option>
-                    <option value="admin">Executive Admin</option>
-                  </select>
-                </div>
-
-                <button 
-                  type="submit"
-                  className="bg-[#ffd814] hover:bg-[#f7ca00] text-[#0f1111] text-xs font-bold px-4 py-2.5 rounded-xl transition cursor-pointer shadow-xs"
-                >
-                  Create Account 🚀
-                </button>
-              </form>
-            </div>
-
-            {/* Staff Directory Table */}
-            <div className="bg-[#131921] p-6 rounded-2xl border border-slate-800 shadow-xl space-y-4">
-              <div>
-                <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                  <span>👥</span> Human Resources & Staff ID Card Directory
-                </h2>
-                <p className="text-xs text-slate-400 mt-0.5">Review staff accounts, department clearances, and click ID status to toggle issuance.</p>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-slate-300 border-collapse">
-                  <thead>
-                    <tr className="bg-[#161f2d] border-b border-slate-800 text-slate-400 uppercase tracking-wider font-mono">
-                      <th className="py-3 px-4">Staff Name</th>
-                      <th className="py-3 px-4">Email</th>
-                      <th className="py-3 px-4">Role & Dept</th>
-                      <th className="py-3 px-4">ID Card Status</th>
-                      <th className="py-3 px-4">Account Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/80">
-                    {usersList.map((usr, idx) => (
-                      <tr key={idx} className="hover:bg-slate-900/50 transition">
-                        <td className="py-3 px-4 font-bold text-white">{usr.name}</td>
-                        <td className="py-3 px-4 font-mono text-slate-400">{usr.email}</td>
-                        <td className="py-3 px-4 flex items-center gap-2">
-                          <span className="bg-blue-950 text-blue-400 border border-blue-900 px-2 py-0.5 rounded text-[10px] font-bold">
-                            {usr.role}
-                          </span>
-                          {usr.department && (
-                            <span className="bg-slate-800 text-slate-300 px-2 py-0.5 rounded text-[10px] font-mono">
-                              {usr.department.toUpperCase()}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4">
-                          <button
-                            type="button"
-                            onClick={() => toggleIdCardStatus(idx)}
-                            title="Click to toggle ID card status"
-                            className={`px-2.5 py-1 rounded text-[10px] font-bold uppercase border cursor-pointer transition ${
-                              usr.idCardStatus === 'Issued'
-                                ? 'bg-emerald-950 text-emerald-400 border-emerald-900 hover:bg-emerald-900'
-                                : 'bg-amber-950 text-amber-400 border-amber-900 hover:bg-amber-900'
+            {transactions.length === 0 ? (
+              <p className="text-slate-400 text-sm py-12 text-center">No escrow transactions yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {transactions.map((tx) => {
+                  const txKey = tx.docId || tx.id;
+                  const isBusy = actionBusyId === txKey;
+                  return (
+                    <div
+                      key={txKey}
+                      className="p-5 bg-white/[0.02] border border-white/[0.05] rounded-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs text-[#FF5A00] font-bold">{tx.txRef || tx.id}</span>
+                          <span
+                            className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full border ${
+                              tx.status === 'Completed'
+                                ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                                : 'bg-amber-500/20 text-amber-400 border-amber-500/30'
                             }`}
                           >
-                            {usr.idCardStatus || 'Pending'} 🪪
-                          </button>
-                        </td>
-                        <td className="py-3 px-4 text-emerald-400 font-bold">
-                          <span className="bg-emerald-950 text-emerald-400 border border-emerald-900 px-2 py-0.5 rounded text-[10px]">
-                            {usr.status}
+                            {tx.status || 'In Escrow Vault'}
                           </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                        </div>
+                        <h3 className="font-bold text-sm text-white">{tx.title}</h3>
+                        <p className="text-xs text-slate-400">
+                          Hub: {tx.hub || 'Lagos Hub'} • Date: {tx.date || 'N/A'}
+                          {tx.buyerEmail ? ` • Buyer: ${tx.buyerEmail}` : ''}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-4">
+                        <span className="font-mono font-black text-lg text-white">
+                          ₦{Number(tx.amount || tx.price || 0).toLocaleString()}
+                        </span>
+                        {tx.status !== 'Completed' && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleReleaseEscrow(tx)}
+                            className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black rounded-xl cursor-pointer transition-colors disabled:opacity-50"
+                          >
+                            {isBusy ? 'Releasing...' : '✓ Approve Release'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            </div>
+            )}
           </div>
         )}
 
-        {/* INSPECTION TAB */}
-        {activeTab === 'inspection' && (
-          <div className="bg-[#131921] p-6 rounded-2xl border border-slate-800 shadow-xl space-y-4">
-            <div>
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <span>🔍</span> Item Inspection & Quality Control
+        {/* TAB 2: BUYER SCAM REPORTS */}
+        {activeTab === 'reports' && (
+          <div className="bg-[#0D152D] border border-white/[0.05] rounded-[2rem] p-6 sm:p-8 shadow-2xl space-y-5">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+              <h2 className="text-xl font-black flex items-center gap-2">
+                <AlertTriangle className="text-red-400" size={22} /> Buyer Scam & Listing Reports
               </h2>
-              <p className="text-xs text-slate-400 mt-0.5">Review items pending physical verification at escrow hubs before release to buyers.</p>
+              <p className="text-xs text-slate-400">Submitted live from ProductDetails.jsx</p>
             </div>
-            <div className="bg-[#161f2d] p-4 rounded-xl border border-slate-800 text-xs text-slate-300">
-              <p>All active catalog items are currently verified. No inspection anomalies reported.</p>
-            </div>
+
+            {loadingReports ? (
+              <div className="py-12 flex justify-center">
+                <div className="w-7 h-7 border-4 border-[#FF5A00] border-t-transparent rounded-full animate-spin"></div>
+              </div>
+            ) : reports.length === 0 ? (
+              <div className="text-center py-16 text-slate-400 space-y-2">
+                <CheckCircle2 size={44} className="mx-auto text-emerald-500/60" />
+                <p className="font-bold text-white">All Clear</p>
+                <p className="text-xs">No buyer scam reports have been submitted yet.</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {reports.map((report) => {
+                  const status = report.status || 'Pending';
+                  const isBusy = actionBusyId === report.id;
+
+                  return (
+                    <div
+                      key={report.id}
+                      className="p-5 bg-white/[0.02] border border-white/[0.06] rounded-2xl space-y-4"
+                    >
+                      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full border flex items-center gap-1 ${
+                                status === 'Pending'
+                                  ? 'bg-red-500/20 text-red-400 border-red-500/30'
+                                  : status === 'Resolved'
+                                  ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                                  : 'bg-slate-700/50 text-slate-300 border-slate-600'
+                              }`}
+                            >
+                              {status === 'Pending' ? <Clock size={10} /> : <CheckCircle2 size={10} />}
+                              {status}
+                            </span>
+                            <span className="text-xs font-black text-amber-400">{report.reason}</span>
+                          </div>
+
+                          <h3 className="text-base font-black text-white">
+                            {report.productTitle}{' '}
+                            <span className="text-[#FF5A00] font-mono text-sm">
+                              (₦{Number(report.productPrice || 0).toLocaleString()})
+                            </span>
+                          </h3>
+
+                          <p className="text-xs text-slate-400">
+                            Seller: <span className="text-slate-200 font-semibold">{report.sellerName}</span> ({report.sellerType}) •
+                            Reported by: <span className="text-slate-200">{report.reporterEmail}</span>
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2 shrink-0">
+                          {status === 'Pending' && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleTakedownAndResolve(report)}
+                                className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white text-xs font-black rounded-xl cursor-pointer transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                              >
+                                <Trash2 size={13} /> Remove Listing & Resolve
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleDismissReport(report.id)}
+                                className="px-4 py-2 bg-white/10 hover:bg-white/15 text-slate-200 text-xs font-bold rounded-xl cursor-pointer transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                              >
+                                <XCircle size={13} /> Dismiss
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleDeleteReport(report.id)}
+                            className="px-3 py-2 bg-white/5 hover:bg-red-500/20 text-slate-400 hover:text-red-400 text-xs font-bold rounded-xl cursor-pointer transition-colors disabled:opacity-50"
+                            title="Delete Report Log"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+
+                      {report.details && (
+                        <div className="bg-[#060B19] border border-white/[0.05] rounded-xl p-3.5 text-xs text-slate-300">
+                          <span className="text-slate-500 font-bold uppercase text-[10px] block mb-1">
+                            Buyer Note:
+                          </span>
+                          {report.details}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
-        {/* TELEMETRY TAB */}
-        {activeTab === 'telemetry' && (
-          <div className="bg-[#131921] p-6 rounded-2xl border border-slate-800 shadow-xl space-y-4">
-            <div>
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <span>⚡</span> Security Telemetry & Staff Action Logs
-              </h2>
-              <p className="text-xs text-slate-400 mt-0.5">Real-time audit trail recording every administrative and staff action across the protocol.</p>
-            </div>
-            
-            <div className="space-y-2">
-              {staffLogs.map((log, idx) => (
-                <div key={idx} className="bg-[#161f2d] p-3.5 rounded-xl border border-slate-800 flex justify-between items-center text-xs">
-                  <div>
-                    <span className="font-bold text-[#ff9900]">{log.staff}</span>: <span className="text-slate-200">{log.action}</span>
-                  </div>
-                  <span className="font-mono text-slate-400 text-[10px]">{log.timestamp}</span>
+        {/* TAB 3: CLICKABLE DEPARTMENTS WORKSPACE */}
+        {activeTab === 'departments' && (
+          <div className="space-y-6">
+            {!selectedDepartment ? (
+              <div className="bg-[#0D152D] border border-white/[0.05] rounded-[2rem] p-6 sm:p-8 shadow-2xl space-y-5">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                  <h2 className="text-xl font-black flex items-center gap-2">
+                    <Building2 className="text-[#FF5A00]" size={22} /> Operational Departments
+                  </h2>
+                  <span className="text-xs text-slate-400">Click any department to open its workspace</span>
                 </div>
-              ))}
-            </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {DEPARTMENTS.map((dept) => (
+                    <button
+                      key={dept.id}
+                      type="button"
+                      onClick={() => setSelectedDepartment(dept.id)}
+                      className="text-left p-5 bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.06] hover:border-[#FF5A00]/50 rounded-2xl space-y-2.5 transition-all cursor-pointer group"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-black text-base text-white group-hover:text-[#FF5A00] transition-colors">
+                          {dept.name}
+                        </h3>
+                        <span className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full border ${dept.badge}`}>
+                          {dept.id}
+                        </span>
+                      </div>
+                      <p className="text-xs text-amber-400 font-bold">{dept.lead}</p>
+                      <p className="text-xs text-slate-400 leading-relaxed">{dept.scope}</p>
+                      <div className="pt-2 flex items-center gap-1 text-xs font-bold text-[#FF5A00]">
+                        Open Department <ChevronRight size={14} className="group-hover:translate-x-1 transition-transform" />
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="bg-[#0D152D] border border-white/[0.05] rounded-[2rem] p-6 sm:p-8 shadow-2xl space-y-6">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-white/[0.06] pb-5">
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDepartment(null)}
+                      className="text-xs font-bold text-slate-400 hover:text-white flex items-center gap-1.5 mb-2 cursor-pointer"
+                    >
+                      <ArrowLeft size={14} /> Back to All Departments
+                    </button>
+                    <h2 className="text-2xl font-black text-white">{activeDeptObj?.name}</h2>
+                    <p className="text-xs text-amber-400 font-bold mt-0.5">{activeDeptObj?.lead}</p>
+                  </div>
+                  <span className={`text-xs font-black uppercase px-3 py-1.5 rounded-full border ${activeDeptObj?.badge}`}>
+                    {activeDeptObj?.id}
+                  </span>
+                </div>
+
+                {selectedDepartment === 'admin' && (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-black uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                        <Users size={16} className="text-blue-400" /> Registered Platform Accounts ({usersList.length})
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('activity')}
+                        className="text-xs font-bold text-emerald-400 hover:underline cursor-pointer"
+                      >
+                        Open Live Telemetry Stream →
+                      </button>
+                    </div>
+                    {usersList.length === 0 ? (
+                      <p className="text-xs text-slate-400">No registered accounts found yet.</p>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {usersList.map((u) => (
+                          <div key={u.id} className="p-4 bg-white/[0.02] border border-white/[0.05] rounded-xl flex items-center justify-between">
+                            <div className="min-w-0">
+                              <p className="font-bold text-sm text-white truncate">{u.name}</p>
+                              <p className="text-xs text-slate-400 truncate">{u.email}</p>
+                            </div>
+                            <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-slate-300 shrink-0">
+                              {u.role}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {selectedDepartment === 'finance' && (
+                  <div className="space-y-4">
+                    <p className="text-sm text-slate-300">
+                      Total Escrow Volume: <span className="font-mono font-black text-emerald-400">₦{totalEscrowVolume.toLocaleString()}</span> across {transactions.length} orders.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('escrow')}
+                      className="px-5 py-2.5 bg-[#FF5A00] hover:bg-[#e05000] text-white text-xs font-black rounded-xl cursor-pointer"
+                    >
+                      Open Full Escrow Payout Queue
+                    </button>
+                  </div>
+                )}
+
+                {selectedDepartment === 'support' && (
+                  <div className="space-y-4">
+                    <p className="text-sm text-slate-300">
+                      Pending Scam Reports: <span className="font-mono font-black text-red-400">{pendingReportsCount}</span> ({reports.length} total logged).
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('reports')}
+                      className="px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white text-xs font-black rounded-xl cursor-pointer"
+                    >
+                      Open Scam Moderation Queue
+                    </button>
+                  </div>
+                )}
+
+                {selectedDepartment === 'logistics' && (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {['Lagos Hub', 'Abuja Hub', 'Port Harcourt Hub'].map((hub) => {
+                      const hubItems = items.filter((i) => (i.location || '').toLowerCase().includes(hub.split(' ')[0].toLowerCase()));
+                      return (
+                        <div key={hub} className="p-5 bg-white/[0.02] border border-white/[0.06] rounded-2xl space-y-2">
+                          <h4 className="font-black text-white">{hub}</h4>
+                          <p className="text-2xl font-mono font-black text-[#FF5A00]">{hubItems.length}</p>
+                          <p className="text-xs text-slate-400">Active listings in this region</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
+        {/* TAB 4: EMBEDDED LIVE ACTIVITY MONITOR */}
+        {activeTab === 'activity' && (
+          <div className="rounded-[2rem] overflow-hidden border border-white/[0.05]">
+            <AdminActivityMonitor onNavigate={() => setActiveTab('escrow')} />
+          </div>
+        )}
+
+        {/* TAB 5: PLATFORM INVENTORY */}
+        {activeTab === 'inventory' && (
+          <div className="bg-[#0D152D] border border-white/[0.05] rounded-[2rem] p-6 sm:p-8 shadow-2xl space-y-4">
+            <h2 className="text-xl font-black flex items-center gap-2">
+              <Package className="text-[#FF5A00]" size={22} /> Live Marketplace Inventory
+            </h2>
+            {items.length === 0 ? (
+              <p className="text-slate-400 text-sm py-12 text-center">No active listings on the marketplace yet.</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {items.map((item) => (
+                  <div
+                    key={item.id || item.docId}
+                    className="p-4 bg-white/[0.02] border border-white/[0.05] rounded-2xl flex items-center gap-4"
+                  >
+                    <div className="w-16 h-16 bg-[#060B19] rounded-xl overflow-hidden flex items-center justify-center shrink-0">
+                      {item.img?.startsWith('http') ? (
+                        <img src={item.img} alt={item.title} className="w-full h-full object-contain p-1" />
+                      ) : (
+                        <span className="text-2xl">{item.img || '📦'}</span>
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-bold text-sm text-white truncate">{item.title}</p>
+                      <p className="text-xs font-mono text-[#FF5A00] font-bold">
+                        ₦{Number(item.price || 0).toLocaleString()}
+                      </p>
+                      <p className="text-[11px] text-slate-400 truncate">
+                        {item.sellerType === 'solo' ? '👤 Solo' : '🏢 Merchant'} • {item.location || 'Nigeria'}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

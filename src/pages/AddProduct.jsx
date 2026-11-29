@@ -1,619 +1,654 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { db, auth } from '../firebase';
+import { collection, addDoc, serverTimestamp, getDoc, doc } from 'firebase/firestore';
+import { onAuthStateChanged } from 'firebase/auth';
+import {
+  Package,
+  Store,
+  Tag,
+  MapPin,
+  UploadCloud,
+  CheckCircle,
+  Layers,
+  ShieldCheck,
+  Lock,
+  AlertTriangle
+} from 'lucide-react';
 
-export default function Promotions({ 
-  uploadedItems = [], 
-  onTriggerCheckout, 
-  setCurrentPage, 
-  setActiveTxPayload 
-}) {
-  // Seller Mode State: 'merchant' (catalog items) vs 'solo' (direct contact / custom items)
-  const [sellerMode, setSellerMode] = useState('merchant');
+// --- 1. AMAZON-STANDARD MERCHANT CATEGORIES (Escrow Retail) ---
+const MERCHANT_CATEGORY_MAP = {
+  "Electronics & Computing": ["Smartphones & Tablets", "Laptops & Desktops", "Televisions & Home Theater", "Audio, Headphones & Speakers", "Cameras & Photography", "Gaming Consoles & Accessories", "Smartwatches & Wearables"],
+  "Fashion & Apparel": ["Men's Clothing", "Women's Clothing", "Footwear & Sneakers", "Watches, Bags & Luggage", "Jewelry & Accessories", "Kids & Baby Fashion"],
+  "Home, Kitchen & Appliances": ["Large Appliances (Fridges, ACs, Washers)", "Small Kitchen Appliances", "Furniture & Home Decor", "Bedding & Bath", "Power, Generators & Solar Systems", "Lighting & Smart Home"],
+  "Health, Beauty & Personal Care": ["Skincare & Cosmetics", "Fragrances & Perfumes", "Hair Care & Styling Tools", "Vitamins, Supplements & Wellness", "Personal Grooming Devices"],
+  "Supermarket & Groceries": ["Beverages & Drinks", "Packaged & Canned Foods", "Household Cleaning Supplies", "Cooking Oils, Grains & Spices", "Snacks & Confectionery"],
+  "Phones & Computing Accessories": ["Chargers, Cables & Power Banks", "Phone Cases & Screen Protectors", "Storage Drives & Memory Cards", "Printers, Scanners & Ink", "Networking & Routers"],
+  "Office, School & Books": ["Office Furniture & Supplies", "Stationery & Writing Materials", "Physical Books & Textbooks", "Business & POS Equipment"],
+  "Sports, Fitness & Outdoors": ["Gym & Exercise Equipment", "Sportswear & Footwear", "Bicycles & Scooters", "Camping & Outdoor Gear"],
+  "Baby, Kids & Toys": ["Diapers & Baby Care", "Strollers, Cribs & Car Seats", "Educational Toys & Games", "Baby Feeding & Formula"],
+  "Automotive & Industrial": ["Car Electronics & Dashcams", "Tires, Batteries & Engine Oils", "Genuine Spare Parts", "Power Tools & Hardware"]
+};
 
-  // Search & Selection State
-  const [searchQuery, setSearchQuery] = useState('');
-  
-  // Safe default item selection based on incoming uploadedItems
-  const activeCatalog = uploadedItems.length > 0 ? uploadedItems : [
-    { id: 'item-1', title: 'HP EliteBook 840 G5 Core i5 8GB RAM 256GB SSD', price: 185000, category: 'electronics_laptops', type: 'product' },
-    { id: 'item-2', title: 'Same-Day Nationwide Dispatch & Package Delivery', price: 4500, category: 'transport_dispatch', type: 'service' }
-  ];
+// --- 2. ALL-INCLUSIVE SOLO SELLER, HANDWORK & SERVICES CATEGORIES (Direct WhatsApp) ---
+const SOLO_CATEGORY_MAP = {
+  "Artisans, Handwork & Construction": ["Electricians & House Wiring", "Plumbers & Borehole Technicians", "Painters, Screeding & POP Installers", "Iron Benders, Welders & Fabricators", "Bricklayers, Masons & Tilers", "Carpenters & Furniture Makers", "Aluminum, Glass & Roofing Installers", "AC, Fridge & Appliance Repairers", "Generator Mechanics", "Solar & Inverter Installers"],
+  "Auto Services & Roadside Repairs": ["Vulcanizers & Tire Services", "Auto Mechanics (Engine & Gear)", "Auto Electricians (Rewirers)", "Panel Beaters & Auto Painters", "Car Wash & Auto Detailing", "Towing & Roadside Recovery"],
+  "Fashion, Tailoring & Thrift (Okirika)": ["Tailors & Bespoke Fashion Designers", "Shoemakers, Cobblers & Leatherworks", "Okirika / Thrift & Fairly Used Clothing", "Men's & Women's Ready-to-Wear", "Fabrics, Ankara, Lace & Aso-Oke", "Bags, Footwear & Wristwatches", "Bead Makers & Jewelry"],
+  "Beauty, Grooming & Personal Care": ["Barbing Salons", "Hairdressers, Braiding & Wig Makers", "Makeup Artists (MUA)", "Nail & Lash Technicians", "Skincare, Cosmetics & Perfumes", "Spa, Massage & Wellness"],
+  "Education, Schools & Digital Learning": ["Crèche, Kindergarten & Nursery Schools", "Primary Schools", "Secondary Schools", "Universities, Polytechnics & Colleges", "Exam Coaching (WAEC, JAMB, NECO, IELTS)", "Home Tutors & Private Lesson Teachers", "Vocational & Skill Acquisition Centers", "Online Tutorials & Video Courses", "E-Books, PDFs & Study Guides"],
+  "Food, Catering & Agriculture": ["Local Food Vendors & Bukas", "Event Caterers & Outdoor Cooking", "Bakers, Cakes, Pastries & Small Chops", "Raw Foodstuffs & Bulk Groceries", "Meat, Fish & Frozen Foods", "Poultry, Livestock & Farm Produce", "Palm Oil, Honey & Natural Spices"],
+  "Electronics, Phones & Repairs": ["Mobile Phones & Accessories", "Laptops, Desktops & Printers", "Phone & Laptop Repair Technicians", "TVs, Audio & Home Theater", "Video Games & Consoles", "Smartwatches & Gadgets"],
+  "Home, Cleaning & Domestic Services": ["Home & Office Furniture", "Kitchen Appliances & Utensils", "Bedding, Curtains & Interior Decor", "Generators & Power Equipment", "Laundry, Dry Cleaning & Ironing", "Home & Office Cleaning Services", "Fumigation & Pest Control"],
+  "Vehicles & Automotive Sales": ["Cars (Brand New, Tokunbo & Nigerian Used)", "Motorcycles (Okada) & Tricycles (Keke)", "Buses, Trucks & Heavy Duty", "Auto Spare Parts, Batteries & Engine Oil"],
+  "Real Estate & Accommodation": ["Houses & Apartments for Rent", "Houses for Sale", "Shortlets & Serviced Apartments", "Land & Plots", "Shops, Offices & Warehouses", "Estate Agents & Property Managers"],
+  "Events, Media & Rentals": ["Photographers & Videographers", "DJs, MCs & Live Bands", "Event Planners & Decorators", "Canopy, Chair & Sound Rentals", "Printing Press, Banners & Branding"],
+  "Digital, Logistics & Professional Services": ["Web & App Development", "Graphic Design & Video Editing", "Social Media & Digital Marketing", "Freelance Writing, Typing & Business Centers", "Dispatch Riders, Logistics & Haulage", "Legal, Accounting & CAC Registration"]
+};
 
-  const [selectedItemId, setSelectedItemId] = useState(activeCatalog[0]?.id || 'item-1');
+const CEO_EMAILS = ['boldcassy2@gmail.com'];
+const CLOUDINARY_CLOUD_NAME = 'rylkihnc';
+const CLOUDINARY_UPLOAD_PRESET = 'Bold_ng_page';
 
-  // Solo Seller Form State
-  const [soloTitle, setSoloTitle] = useState('');
-  const [soloContact, setSoloContact] = useState('');
-  const [soloPrice, setSoloPrice] = useState(15000);
-  const [soloCategory, setSoloCategory] = useState('electronics_laptops');
-  const [soloSubCategory, setSoloSubCategory] = useState('');
+const INITIAL_SPECS = {
+  brand: '',
+  model: '',
+  ram: '',
+  storage: '',
+  processor: '',
+  battery: '',
+  color: '',
+  screenSize: '',
+  warranty: ''
+};
 
-  // Item Specs State
-  const [itemSpecs, setItemSpecs] = useState({
-    ramMemory: '',
-    storageCapacity: '',
-    modelSize: '',
-    location: ''
-  });
+export default function AddProduct({ currentUser }) {
+  const navigate = useNavigate();
 
-  // Campaign Budget & Timeline State
-  const [dailyBudget, setDailyBudget] = useState(5000);
-  const [campaignDays, setCampaignDays] = useState(7);
-  const [adPlacement, setAdPlacement] = useState('trending');
+  const [verifiedRole, setVerifiedRole] = useState(null);
+  const [ceoMode, setCeoMode] = useState('merchant');
+  const [checkingRole, setCheckingRole] = useState(true);
+  const [missingSoloContact, setMissingSoloContact] = useState(false);
 
-  // Placement Multipliers Configuration
-  const placementMultipliers = {
-    sidebar: { name: 'Sidebar Feed Node', multiplier: 120, conversions: 0.03 },
-    trending: { name: 'Trending Ribbon Banner', multiplier: 250, conversions: 0.05 },
-    broadcast: { name: 'Direct Push Broadcast', multiplier: 450, conversions: 0.08 }
-  };
+  const [title, setTitle] = useState('');
+  const [price, setPrice] = useState('');
+  const [affiliateCommission, setAffiliateCommission] = useState(0);
+  const [description, setDescription] = useState('');
+  const [condition, setCondition] = useState('brand_new');
+  const [location, setLocation] = useState('Lagos Hub');
+  const [mediaFile, setMediaFile] = useState(null);
+  const [specs, setSpecs] = useState(INITIAL_SPECS);
 
-  // Comprehensive Professional Categories and Subcategories Master List
-  const marketplaceCategories = [
-    {
-      id: 'electronics_laptops',
-      label: '💻 Laptops, Phones & Gadgets',
-      subcategories: [
-        { id: 'laptops_windows', label: 'Windows Laptops (HP, Dell, Lenovo, Asus, etc.)' },
-        { id: 'laptops_macbook', label: 'Apple MacBooks (Air / Pro)' },
-        { id: 'phones_smartphones', label: 'Smartphones & Mobile Phones (iPhone, Samsung, Tecno, Infinix, etc.)' },
-        { id: 'phones_tablets', label: 'Tablets, iPads & E-Readers' },
-        { id: 'gadgets_accessories', label: 'Gaming Consoles, Audio, Power Banks & Accessories' }
-      ]
-    },
-    {
-      id: 'gift_cards',
-      label: '💳 Gift Cards & Digital Vouchers',
-      subcategories: [
-        { id: 'apple_itunes_gc', label: 'Apple / iTunes Gift Cards' },
-        { id: 'google_play_gc', label: 'Google Play Gift Cards' },
-        { id: 'steam_amazon_gc', label: 'Steam, Amazon & Razer Gold Cards' },
-        { id: 'crypto_vouchers', label: 'Verified Digital Vouchers & E-Currency' }
-      ]
-    },
-    {
-      id: 'motor_parts_vehicles',
-      label: '🚗 Motor Parts, Motorcycles & Bicycles',
-      subcategories: [
-        { id: 'motor_spare_parts', label: 'Car Spare Parts (Engines, Shock Absorbers, Brakes, Tyres)' },
-        { id: 'motorcycles_tricycles', label: 'Motorcycles, Okada & Tricycles (Keke Napep)' },
-        { id: 'bicycles_scooters', label: 'Bicycles, Electric Scooters & Cycling Gear' },
-        { id: 'cars_vehicles', label: 'Used & Brand New Cars (Tokunbo & Nigerian Used)' }
-      ]
-    },
-    {
-      id: 'building_materials',
-      label: '🏗️ Building Materials & Construction',
-      subcategories: [
-        { id: 'cement_iron_rods', label: 'Cement, Iron Rods, Roofing Sheets & Structural Steel' },
-        { id: 'tiles_sanitary', label: 'Tiles, Marble, Granite, Toilets & Bathroom Fittings' },
-        { id: 'paints_wood_doors', label: 'Paints, Plaster of Paris (POP), Doors & Timber' },
-        { id: 'solar_electrical', label: 'Solar Panels, Inverters, Generators & Electrical Wiring' }
-      ]
-    },
-    {
-      id: 'foodstuffs_provisions',
-      label: '🛒 Foodstuffs, Agro & Provisions Business',
-      subcategories: [
-        { id: 'foodstuffs_tubers', label: 'Raw Foodstuffs (Garri, Rice, Beans, Yam, Palm Oil, Spices)' },
-        { id: 'provisions_supermarket', label: 'Wholesale & Retail Provisions (Beverages, Toiletries, Canned Goods)' },
-        { id: 'frozen_foods', label: 'Frozen Foods (Chicken, Turkey, Fish, Cold Room Supplies)' },
-        { id: 'fresh_farm_produce', label: 'Fresh Fruits, Vegetables & Agro Products' }
-      ]
-    },
-    {
-      id: 'pets_animals_business',
-      label: '🐾 Pets, Animals & Livestock Business',
-      subcategories: [
-        { id: 'dogs_pets', label: 'Dogs, Puppies, Cats & Household Pets' },
-        { id: 'livestock_poultry', label: 'Livestock & Poultry (Broilers, Layers, Turkeys, Goats, Pigs)' },
-        { id: 'pet_foods_accessories', label: 'Pet Food, Cages, Aquariums & Veterinary Supplies' }
-      ]
-    },
-    {
-      id: 'schools_education',
-      label: '🏫 Schools, Training Centers & Education',
-      subcategories: [
-        { id: 'nursery_primary_secondary', label: 'Nursery, Primary & Secondary Schools (Admissions & Info)' },
-        { id: 'vocational_training_centers', label: 'Vocational Training Centers (Coding, Tailoring, Catering, Tech)' },
-        { id: 'tutorials_lessons', label: 'Exam Prep Centers (WAEC, JAMB, IELTS, IJMB)' }
-      ]
-    },
-    {
-      id: 'fashion_apparel',
-      label: '👕 Fashion & Wears (Old & New, Adult & Kids)',
-      subcategories: [
-        { id: 'mens_wear', label: "Men's Casual & Corporate Wear" },
-        { id: 'womens_wear', label: "Women's Fashion, Dresses & Gowns" },
-        { id: 'kids_wears', label: "Kids & Teens Clothing (All Ages)" },
-        { id: 'traditional_attire', label: "Traditional & Cultural Wears (Ankara, Agbada, Senator)" },
-        { id: 'footwear_bags', label: 'Shoes, Sneakers, Slides & Designer Bags' }
-      ]
-    },
-    {
-      id: 'beauty_hair',
-      label: '✨ Cosmetics, Hair & Beauty Products',
-      subcategories: [
-        { id: 'human_hair', label: 'Human Hair, Wigs, Bundles & Closures' },
-        { id: 'hair_styling', label: 'Hairdressing & Salon Services' },
-        { id: 'skincare_cosmetics', label: 'Skincare, Makeup, Perfumes & Body Care' }
-      ]
-    },
-    {
-      id: 'transport_dispatch',
-      label: '🏍️ Transport, Dispatch Riders & Logistics',
-      subcategories: [
-        { id: 'dispatch_delivery', label: 'Dispatch Riders & Same-Day Package Delivery' },
-        { id: 'interstate_transit', label: 'Interstate Transport & Car Charter Services' },
-        { id: 'vehicle_rental', label: 'Car Rental & Fleet Management' }
-      ]
-    },
-    {
-      id: 'mechanic_artisans',
-      label: '🔧 Mechanics, Technicians & Artisans',
-      subcategories: [
-        { id: 'auto_mechanic', label: 'Auto Mechanics, Vulcanizers & Car Diagnostics' },
-        { id: 'home_repairs', label: 'Plumbers, Electricians, AC & Fridge Repairers' },
-        { id: 'builders_welding', label: 'Carpenters, Welders & Masonry Contractors' }
-      ]
-    },
-    {
-      id: 'real_estate',
-      label: '🏠 Real Estate Agents & Property Rentals',
-      subcategories: [
-        { id: 'apartment_rentals', label: 'Residential Apartments for Rent / Lease' },
-        { id: 'land_sales', label: 'Lands, Plots & Commercial Properties' },
-        { id: 'shortlet_apartments', label: 'Shortlet Apartments & Event Spaces' }
-      ]
-    },
-    {
-      id: 'jobs_employment',
-      label: '💼 Jobs, Vacancies & Hiring (Job Seekers & Employers)',
-      subcategories: [
-        { id: 'employer_hiring', label: 'Employers Looking for Workers / Staff' },
-        { id: 'job_seeker', label: 'Job Seekers Looking for Employment' }
-      ]
-    },
-    {
-      id: 'tickets_events',
-      label: '🎟️ Ticket Sellers & Event Passes',
-      subcategories: [
-        { id: 'concert_tickets', label: 'Concert, Show & Party Tickets' },
-        { id: 'transport_tickets', label: 'Bus, Flight & Cinema Ticket Bookings' }
-      ]
-    },
-    {
-      id: 'general_hustles',
-      label: '⚡ General Hustles & Services',
-      subcategories: [
-        { id: 'freelance_digital', label: 'Web Development, Graphics & Video Editing' },
-        { id: 'miscellaneous_hustle', label: 'Other Verified Local Hustles & Services' }
-      ]
-    }
-  ];
+  const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
 
-  // Load Paystack script dynamically if not present
+  const activeMode = verifiedRole === 'ceo' ? ceoMode : (verifiedRole === 'merchant' ? 'merchant' : 'solo');
+  const isMerchantMode = activeMode === 'merchant';
+  const activeCategoryMap = isMerchantMode ? MERCHANT_CATEGORY_MAP : SOLO_CATEGORY_MAP;
+
+  const [category, setCategory] = useState(Object.keys(MERCHANT_CATEGORY_MAP)[0]);
+  const [subCategory, setSubCategory] = useState(MERCHANT_CATEGORY_MAP[Object.keys(MERCHANT_CATEGORY_MAP)[0]][0]);
+
   useEffect(() => {
-    if (!document.getElementById('paystack-script')) {
-      const script = document.createElement('script');
-      script.id = 'paystack-script';
-      script.src = 'https://js.paystack.co/v1/inline.js';
-      script.async = true;
-      document.body.appendChild(script);
-    }
-  }, []);
-
-  // Filter active items based on user search string (handles both 'title' and 'name' fields securely)
-  const filteredItems = activeCatalog.filter(item => {
-    const itemTitle = item.title || item.name || '';
-    return itemTitle.toLowerCase().includes(searchQuery.toLowerCase());
-  });
-
-  const selectedMerchantAsset = activeCatalog.find(item => item.id === selectedItemId) || activeCatalog[0];
-
-  // Resolve current active asset details based on mode
-  const rawAssetTitle = selectedMerchantAsset?.title || selectedMerchantAsset?.name || 'Selected Merchant Item';
-  const currentAssetTitle = sellerMode === 'merchant' ? rawAssetTitle : (soloTitle.trim() || 'Solo Direct Offer');
-
-  const currentAssetContact = sellerMode === 'solo' ? soloContact.trim() : 'Store Catalog Official';
-
-  // Math Formulations
-  const activePlacement = placementMultipliers[adPlacement];
-  const totalInvestment = dailyBudget * campaignDays;
-  const estimatedImpressions = dailyBudget * activePlacement.multiplier * campaignDays;
-  const estimatedClicks = Math.floor(estimatedImpressions * activePlacement.conversions);
-
-  // Paystack Payment Gate Integration
-  const handleLaunchCampaign = () => {
-    const computedTotal = dailyBudget * campaignDays;
-    
-    // Validation for Solo Seller mode
-    if (sellerMode === 'solo') {
-      if (!soloTitle.trim()) {
-        alert('Please enter a title for your product or service offer.');
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (!firebaseUser) {
+        setVerifiedRole('solo');
+        setMissingSoloContact(false);
+        setCheckingRole(false);
         return;
       }
-      if (!soloContact.trim()) {
-        alert('Please provide your direct contact number or WhatsApp link so customers can reach you.');
-        return;
-      }
-    }
 
-    // Check if Paystack script is loaded in window
-    if (typeof window.PaystackPop === 'undefined') {
-      alert('Paystack gateway is still initializing. Please check your network connection and try again.');
-      return;
-    }
+      try {
+        let role = 'solo';
+        let hasContact = false;
 
-    // Initialize Paystack Popup Transaction
-    const handler = window.PaystackPop.setup({
-      key: 'pk_live_0c84f6825e054064023e208a41e1f3ad34cf0f2d', 
-      email: sellerMode === 'solo' && soloContact.includes('@') ? soloContact : 'merchant@bold.ng', 
-      amount: computedTotal * 100, // Paystack expects amount in kobo (Naira * 100)
-      currency: 'NGN',
-      ref: 'PROMO-' + Math.floor(100000 + Math.random() * 900000),
-      metadata: {
-        custom_fields: [
-          {
-            display_name: "Target Asset",
-            variable_name: "target_asset",
-            value: currentAssetTitle
-          },
-          {
-            display_name: "Seller Mode",
-            variable_name: "seller_mode",
-            value: sellerMode === 'solo' ? 'Solo Direct Seller' : 'Store Merchant'
-          },
-          {
-            display_name: "Direct Contact",
-            variable_name: "direct_contact",
-            value: currentAssetContact
-          },
-          {
-            display_name: "Ad Placement",
-            variable_name: "ad_placement",
-            value: activePlacement.name
+        const userSnap = await getDoc(doc(db, 'users', firebaseUser.uid));
+        if (userSnap.exists()) {
+          const data = userSnap.data();
+          role = (data.role || 'solo').toLowerCase();
+
+          const profile = data.sellerProfile || {};
+          hasContact = Boolean(profile.whatsapp?.trim() || profile.phone?.trim());
+
+          if (role !== 'merchant' && profile.area) {
+            setLocation(profile.area);
           }
-        ]
-      },
-      callback: function(response) {
-        const campaignPayload = {
-          id: response.reference,
-          title: `Campaign Initiated for "${currentAssetTitle}"! Total billing matrix of ₦${computedTotal.toLocaleString()} verified via Paystack escrow`,
-          amount: computedTotal,
-          price: computedTotal,
-          category: sellerMode === 'solo' ? soloCategory : 'Promotion',
-          quantity: 1,
-          status: 'In Escrow Vault',
-          date: new Date().toISOString().split('T')[0],
-          paystackRef: response.reference,
-          promotionSettings: {
-            targetAsset: currentAssetTitle,
-            sellerMode,
-            directContact: currentAssetContact,
-            adPlacement: activePlacement.name,
-            dailyBudget,
-            campaignDays,
-            specs: sellerMode === 'solo' ? itemSpecs : {}
-          }
-        };
-
-        if (typeof onTriggerCheckout === 'function') {
-          onTriggerCheckout(campaignPayload);
-        } else if (typeof setActiveTxPayload === 'function' && typeof setCurrentPage === 'function') {
-          setActiveTxPayload(campaignPayload);
-          setCurrentPage('escrow-checkout');
-        } else {
-          alert(`Payment verified successfully! Campaign for "${currentAssetTitle}" active with reference: ${response.reference}`);
         }
-      },
-      onClose: function() {
-        console.log('[Paystack] Payment window closed by user.');
+
+        if (CEO_EMAILS.includes(firebaseUser.email)) {
+          role = 'ceo';
+        }
+
+        setVerifiedRole(role);
+        setMissingSoloContact(!hasContact);
+      } catch (err) {
+        console.error("Role verification error:", err);
+        setVerifiedRole((currentUser?.role || 'solo').toLowerCase());
+      } finally {
+        setCheckingRole(false);
       }
     });
 
-    handler.openIframe();
+    return () => unsubscribe();
+  }, [currentUser]);
+
+  useEffect(() => {
+    const nextMap = isMerchantMode ? MERCHANT_CATEGORY_MAP : SOLO_CATEGORY_MAP;
+    const firstCat = Object.keys(nextMap)[0];
+    setCategory(firstCat);
+    setSubCategory(nextMap[firstCat][0]);
+    if (isMerchantMode) {
+      setCondition('brand_new');
+      setLocation('Lagos Hub');
+    } else {
+      setCondition('uk_used');
+      setAffiliateCommission(0);
+    }
+  }, [isMerchantMode]);
+
+  const handleCategoryChange = (e) => {
+    const selectedCategory = e.target.value;
+    setCategory(selectedCategory);
+    setSubCategory(activeCategoryMap[selectedCategory][0]);
   };
 
+  const handleSpecChange = (field, value) => {
+    setSpecs((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleFileChange = (e) => {
+    if (e.target.files && e.target.files[0]) {
+      setMediaFile(e.target.files[0]);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    if (!auth.currentUser) {
+      alert("You must be logged in to sell on Bold.ng");
+      return;
+    }
+
+    if (!mediaFile) {
+      alert("Anti-Fraud Security: You must upload a real photo or video of the item or service.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      let sellerWhatsApp = '';
+      let sellerPhone = '';
+      let sellerArea = '';
+      let sellerShopOrMeetup = '';
+      let enforcedSellerType = isMerchantMode ? 'merchant' : 'solo';
+
+      try {
+        const userDocSnap = await getDoc(doc(db, 'users', auth.currentUser.uid));
+        if (userDocSnap.exists()) {
+          const userData = userDocSnap.data();
+          const dbRole = (userData.role || 'solo').toLowerCase();
+
+          if (!CEO_EMAILS.includes(auth.currentUser.email)) {
+            enforcedSellerType = dbRole === 'merchant' ? 'merchant' : 'solo';
+          }
+
+          if (userData.sellerProfile) {
+            sellerWhatsApp = userData.sellerProfile.whatsapp || '';
+            sellerPhone = userData.sellerProfile.phone || '';
+            sellerArea = userData.sellerProfile.area || userData.sellerProfile.location || '';
+            sellerShopOrMeetup = userData.sellerProfile.shopOrMeetup || '';
+          }
+        }
+      } catch (err) {
+        console.warn("Could not fetch seller profile:", err);
+      }
+
+      const formData = new FormData();
+      formData.append("file", mediaFile);
+      formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+      formData.append("cloud_name", CLOUDINARY_CLOUD_NAME);
+
+      const cloudinaryResponse = await fetch(
+        `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,
+        { method: "POST", body: formData }
+      );
+
+      const cloudinaryData = await cloudinaryResponse.json();
+      if (!cloudinaryResponse.ok) {
+        throw new Error(cloudinaryData.error?.message || "Cloudinary upload failed");
+      }
+
+      const secureImageUrl = cloudinaryData.secure_url;
+      const safeCommission =
+        enforcedSellerType === 'merchant'
+          ? Math.min(25, Math.max(0, Number(affiliateCommission || 0)))
+          : 0;
+
+      const cleanedSpecs = Object.fromEntries(
+        Object.entries(specs).map(([k, v]) => [k, String(v || '').trim()])
+      );
+
+      await addDoc(collection(db, 'products'), {
+        title: title.trim(),
+        price: Number(price),
+        affiliateCommission: safeCommission,
+        description: description.trim(),
+        category,
+        subCategory,
+        location: enforcedSellerType === 'solo' ? (location.trim() || sellerArea || 'Nigeria') : location,
+        area: sellerArea || location.trim(),
+        shopOrMeetup: sellerShopOrMeetup,
+        condition,
+        specifications: cleanedSpecs,
+        img: secureImageUrl,
+        sellerId: auth.currentUser.uid,
+        merchantId: enforcedSellerType === 'merchant' ? auth.currentUser.uid : null,
+        sellerEmail: auth.currentUser.email,
+        sellerName: auth.currentUser.displayName || (enforcedSellerType === 'merchant' ? 'Verified Merchant' : 'Classified Seller'),
+        sellerType: enforcedSellerType,
+        whatsapp: enforcedSellerType === 'solo' ? sellerWhatsApp : '',
+        phone: enforcedSellerType === 'solo' ? sellerPhone : '',
+        createdAt: serverTimestamp(),
+        status: 'Active'
+      });
+
+      setSuccess(true);
+      setTitle('');
+      setPrice('');
+      setAffiliateCommission(0);
+      setDescription('');
+      setMediaFile(null);
+      setSpecs(INITIAL_SPECS);
+
+      const firstCat = Object.keys(activeCategoryMap)[0];
+      setCategory(firstCat);
+      setSubCategory(activeCategoryMap[firstCat][0]);
+
+      setTimeout(() => setSuccess(false), 4000);
+    } catch (error) {
+      console.error("Error adding product: ", error);
+      alert("Failed to list product: " + error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (checkingRole) {
+    return (
+      <div className="min-h-screen bg-[#0B132B] flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-[#FF5A00] border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
   return (
-    <main className="max-w-5xl mx-auto my-6 px-4 space-y-6 animate-fadeIn text-white text-left">
-      {/* HEADER PLATFORM CARD */}
-      <div className="bg-[#16223F] border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <span className="text-[9px] bg-[#FF5A00] text-white font-black tracking-widest uppercase px-2 py-0.5 rounded">
-            📈 BOLD ACCELERATION ENGINE
-          </span>
-          <h1 className="text-2xl font-black text-white mt-1">
-            {sellerMode === 'merchant' ? 'Store Merchant Promotions Hub' : 'Solo Direct Seller Promotions'}
+    <div className="min-h-screen bg-[#0B132B] py-10 px-4 sm:px-6 flex justify-center">
+      <div className="w-full max-w-2xl">
+        <div className="mb-8">
+          <h1 className="text-3xl font-black text-white flex items-center gap-3">
+            <Tag className="text-[#FF5A00]" size={32} />
+            {isMerchantMode ? 'Add Merchant Retail Product' : 'Post Classified Item or Service'}
           </h1>
-          <p className="text-slate-400 text-xs mt-0.5 font-medium">
-            {sellerMode === 'merchant' 
-              ? 'Scale your official managed inventory catalog items with guaranteed escrow backing.'
-              : 'Promote your independent offer and attach your direct WhatsApp or phone contact for clients.'
-            }
+          <p className="text-slate-400 mt-2 text-sm">
+            {isMerchantMode
+              ? 'Your account is verified for Merchant Retail. All orders are protected by the Bold Escrow Vault.'
+              : 'Your account is set up for Solo Classifieds & Local Services. Buyers contact you directly via WhatsApp or Phone.'}
           </p>
         </div>
 
-        {/* SELLER MODE TOGGLE BUTTONS */}
-        <div className="flex bg-[#0B132B] p-1 rounded-xl border border-slate-800 w-full md:w-auto">
-          <button
-            type="button"
-            onClick={() => setSellerMode('merchant')}
-            className={`flex-1 md:flex-none px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-              sellerMode === 'merchant' ? 'bg-[#FF5A00] text-white' : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            🏪 Store Merchant
-          </button>
-          <button
-            type="button"
-            onClick={() => setSellerMode('solo')}
-            className={`flex-1 md:flex-none px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-              sellerMode === 'solo' ? 'bg-[#FF5A00] text-white' : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            👤 Solo Direct Seller
-          </button>
-        </div>
-      </div>
-
-      {/* CONDITIONAL ASSET PICKER: ONLY SHOWN FOR MANAGED STORE MERCHANTS */}
-      {sellerMode === 'merchant' && (
-        <div className="bg-[#16223F] border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4 animate-fadeIn">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
-            <div>
-              <h3 className="text-base font-black tracking-tight">🎯 Step 1: Select Catalog Asset to Promote</h3>
-              <p className="text-xs text-slate-400">Choose from your managed store inventory items for this marketing campaign node.</p>
+        {!isMerchantMode && missingSoloContact && (
+          <div className="mb-6 bg-amber-500/10 border border-amber-500/30 p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle size={22} className="text-amber-400 shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-black text-amber-300">WhatsApp &amp; Phone Not Set Up</p>
+                <p className="text-xs text-slate-300 mt-0.5">
+                  Buyers won't be able to contact you on this listing until you add your WhatsApp or Phone number in My Shop.
+                </p>
+              </div>
             </div>
-            
-            <input 
-              type="text"
-              placeholder="Search store items..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="bg-[#0B132B] border border-slate-800 text-white placeholder-slate-500 text-xs rounded-xl px-3 py-2 w-full sm:w-64 focus:outline-none focus:border-[#FF5A00]"
-            />
+            <button
+              type="button"
+              onClick={() => navigate('/seller-dashboard')}
+              className="shrink-0 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs px-4 py-2.5 rounded-xl transition-colors cursor-pointer"
+            >
+              Set Up Contact
+            </button>
           </div>
+        )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 max-h-60 overflow-y-auto pr-1">
-            {filteredItems.map((item) => {
-              const isSelected = selectedItemId === item.id;
-              const displayTitle = item.title || item.name || 'Unnamed Product';
-              const displayPrice = Number(item.price || item.amount || 0);
+        {success && (
+          <div className="mb-6 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 p-4 rounded-2xl flex items-center gap-3 font-bold">
+            <CheckCircle size={20} />
+            Listing successfully published on Bold.ng!
+          </div>
+        )}
 
-              return (
-                <div
-                  key={item.id}
-                  onClick={() => setSelectedItemId(item.id)}
-                  className={`p-4 rounded-2xl border transition-all cursor-pointer relative flex flex-col justify-between ${
-                    isSelected 
-                      ? 'bg-[#FF5A00]/10 border-[#FF5A00] shadow-md' 
-                      : 'bg-[#0B132B] border-slate-800 hover:border-slate-700'
+        <form onSubmit={handleSubmit} className="bg-[#16223F] p-6 sm:p-8 rounded-3xl border border-slate-800 shadow-2xl space-y-6">
+          {verifiedRole === 'ceo' ? (
+            <div className="space-y-3">
+              <label className="text-xs font-black text-amber-400 uppercase tracking-wider">CEO Override: Select Listing Platform</label>
+              <div className="grid grid-cols-2 gap-4">
+                <button
+                  type="button"
+                  onClick={() => setCeoMode('merchant')}
+                  className={`flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all cursor-pointer ${
+                    isMerchantMode ? 'border-[#FF5A00] bg-[#FF5A00]/10 text-white' : 'border-slate-700 bg-slate-900/50 text-slate-400'
                   }`}
                 >
-                  <span className={`absolute top-2 right-2 text-[8px] font-black tracking-wider uppercase px-1.5 py-0.5 rounded ${
-                    item.type === 'service' ? 'bg-purple-600 text-white' : 'bg-blue-600 text-white'
-                  }`}>
-                    {item.type || 'product'}
-                  </span>
-
-                  <div className="pr-12">
-                    <h4 className="text-xs font-bold line-clamp-2 text-slate-100">
-                      {displayTitle}
-                    </h4>
-                    <p className="text-[#FF5A00] font-mono text-xs font-bold mt-2">
-                      ₦{displayPrice.toLocaleString()}
-                    </p>
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between text-[10px] text-slate-400 font-semibold">
-                    <span className="capitalize text-[9px] text-slate-500">Hub: {item.category || 'General'}</span>
-                    {isSelected ? (
-                      <span className="text-[#FF5A00] font-black flex items-center gap-1">
-                        ● Active Target
-                      </span>
-                    ) : (
-                      <span className="text-slate-600">Select Item</span>
-                    )}
-                  </div>
+                  <Store size={24} className="mb-2" />
+                  <span className="font-bold text-sm">Merchant Retail</span>
+                  <span className="text-[10px] mt-1 opacity-70">Escrow Vault</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCeoMode('solo')}
+                  className={`flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all cursor-pointer ${
+                    !isMerchantMode ? 'border-[#FF5A00] bg-[#FF5A00]/10 text-white' : 'border-slate-700 bg-slate-900/50 text-slate-400'
+                  }`}
+                >
+                  <Package size={24} className="mb-2" />
+                  <span className="font-bold text-sm">Solo Seller / Service</span>
+                  <span className="text-[10px] mt-1 opacity-70">Direct WhatsApp</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className={`p-4 rounded-2xl border flex items-center justify-between ${
+              isMerchantMode
+                ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                : 'bg-blue-500/10 border-blue-500/30 text-blue-300'
+            }`}>
+              <div className="flex items-center gap-3">
+                {isMerchantMode ? <Store size={24} className="text-amber-400" /> : <Package size={24} className="text-blue-400" />}
+                <div>
+                  <p className="font-black text-sm text-white">
+                    {isMerchantMode ? 'Merchant Retail Platform' : 'Solo Seller & Services Platform'}
+                  </p>
+                  <p className="text-[11px] opacity-80">
+                    {isMerchantMode
+                      ? 'Escrow Vault Checkout • Bank Payouts Enabled'
+                      : 'Direct WhatsApp & Call Handover • No Escrow'}
+                  </p>
                 </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+              </div>
+              <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg bg-black/30 flex items-center gap-1">
+                <Lock size={11} /> Role Locked
+              </span>
+            </div>
+          )}
 
-      {/* SOLO SELLER DIRECT CONTACT & FORM CONTAINER */}
-      {sellerMode === 'solo' && (
-        <div className="bg-[#16223F] border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4 animate-fadeIn">
-          <div className="border-b border-slate-800 pb-3">
-            <h3 className="text-base font-black tracking-tight">👤 Step 1: Define Your Direct Offer, Specs & Contact</h3>
-            <p className="text-xs text-slate-400">List your products, tech specs (RAM/Storage), services, rentals, jobs or hustles with full customer transparency.</p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="block text-[10px] font-black text-slate-300 uppercase tracking-wider">Product or Service Title</label>
-              <input 
+          {/* Title & Price */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-2">
+              <label className="text-xs font-black text-slate-400 uppercase tracking-wider">
+                {isMerchantMode ? 'Product Name' : 'Item or Service Name'}
+              </label>
+              <input
                 type="text"
-                placeholder="e.g., HP EliteBook Core i5 16GB/512GB or Same-Day Dispatch"
-                value={soloTitle}
-                onChange={(e) => setSoloTitle(e.target.value)}
-                className="w-full bg-[#0B132B] border border-slate-800 text-white text-xs rounded-xl px-4 py-3 focus:outline-none focus:border-[#FF5A00]"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+                placeholder={isMerchantMode ? "e.g. Samsung Galaxy S24 Ultra" : "e.g. Bespoke Tailoring, Vulcanizer, or UK Used Phone"}
+                className="w-full bg-[#0B132B] border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#FF5A00] transition-colors"
               />
             </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-[10px] font-black text-slate-300 uppercase tracking-wider">Direct Contact (WhatsApp / Phone)</label>
-              <input 
-                type="text"
-                placeholder="e.g., +234 801 234 5678 or wa.me/234..."
-                value={soloContact}
-                onChange={(e) => setSoloContact(e.target.value)}
-                className="w-full bg-[#0B132B] border border-slate-800 text-white text-xs rounded-xl px-4 py-3 focus:outline-none focus:border-[#FF5A00]"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-[10px] font-black text-slate-300 uppercase tracking-wider">Estimated Price / Salary (₦)</label>
-              <input 
+            <div className="space-y-2">
+              <label className="text-xs font-black text-slate-400 uppercase tracking-wider">
+                {isMerchantMode ? 'Retail Price (₦)' : 'Price / Starting Fee (₦)'}
+              </label>
+              <input
                 type="number"
-                value={soloPrice}
-                onChange={(e) => setSoloPrice(Number(e.target.value))}
-                className="w-full bg-[#0B132B] border border-slate-800 text-white text-xs rounded-xl px-4 py-3 focus:outline-none focus:border-[#FF5A00]"
+                min="0"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                required
+                placeholder="e.g. 15000"
+                className="w-full bg-[#0B132B] border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#FF5A00] transition-colors font-mono"
               />
             </div>
+          </div>
 
-            <div className="space-y-1.5">
-              <label className="block text-[10px] font-black text-slate-300 uppercase tracking-wider">Category Hub</label>
-              <select 
-                value={soloCategory}
-                onChange={(e) => setSoloCategory(e.target.value)}
-                className="w-full bg-[#0B132B] border border-slate-800 text-white text-xs rounded-xl px-4 py-3 focus:outline-none focus:border-[#FF5A00]"
+          {/* Affiliate Commission Slider (Merchants & CEO Only) */}
+          {isMerchantMode && (
+            <div className="p-4 rounded-2xl bg-[#FF5A00]/10 border border-[#FF5A00]/30 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-black uppercase tracking-wider text-[#FF5A00]">
+                  Affiliate Commission (Optional: 0% – 25%)
+                </label>
+                <span className="text-xs font-black text-white bg-[#0B132B] px-2.5 py-1 rounded-lg border border-slate-700">
+                  {affiliateCommission}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="25"
+                step="1"
+                value={affiliateCommission}
+                onChange={(e) => setAffiliateCommission(Number(e.target.value))}
+                className="w-full accent-[#FF5A00] cursor-pointer"
+              />
+              <p className="text-xs text-slate-300">
+                {affiliateCommission > 0 && Number(price) > 0 ? (
+                  <>
+                    Affiliates earn{' '}
+                    <strong className="text-emerald-400">
+                      ₦{Math.round((Number(price) * affiliateCommission) / 100).toLocaleString()}
+                    </strong>{' '}
+                    per confirmed Escrow sale.
+                  </>
+                ) : (
+                  'Leave at 0% to disable affiliate commissions, or slide up to 25% to let Bold.ng marketers promote this product.'
+                )}
+              </p>
+            </div>
+          )}
+
+          {/* Condition */}
+          <div className="space-y-2">
+            <label className="text-xs font-black text-slate-400 uppercase tracking-wider">Condition / Type</label>
+            <select
+              value={condition}
+              onChange={(e) => setCondition(e.target.value)}
+              className="w-full bg-[#0B132B] border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#FF5A00] cursor-pointer"
+            >
+              <option value="brand_new">Brand New</option>
+              <option value="uk_used">UK Used</option>
+              <option value="nigerian_used">Nigerian Used</option>
+              <option value="refurbished">Refurbished / Open Box</option>
+            </select>
+          </div>
+
+          {/* Categories */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-5 bg-[#0B132B] border border-slate-700 rounded-2xl">
+            <div className="space-y-2">
+              <label className="text-xs font-black text-slate-400 uppercase tracking-wider flex items-center gap-2">
+                <Layers size={14} /> Main Category
+              </label>
+              <select
+                value={category}
+                onChange={handleCategoryChange}
+                className="w-full bg-[#16223F] border border-slate-600 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#FF5A00] transition-colors cursor-pointer"
               >
-                {marketplaceCategories.map(cat => (
-                  <option key={cat.id} value={cat.id}>{cat.label}</option>
+                {Object.keys(activeCategoryMap).map((cat) => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs font-black text-slate-400 uppercase tracking-wider">Subcategory</label>
+              <select
+                value={subCategory}
+                onChange={(e) => setSubCategory(e.target.value)}
+                className="w-full bg-[#16223F] border border-slate-600 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#FF5A00] transition-colors cursor-pointer"
+              >
+                {(activeCategoryMap[category] || []).map((subCat) => (
+                  <option key={subCat} value={subCat}>{subCat}</option>
                 ))}
               </select>
             </div>
           </div>
-        </div>
-      )}
 
-      {/* STEP 2 & DETAILS DISPLAY MATRIX CONTAINER */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        
-        {/* LEFT COLUMN: CONTROLS */}
-        <div className="lg:col-span-7 bg-[#16223F] border border-slate-800 rounded-3xl p-6 shadow-xl space-y-6">
-          <h3 className="text-base font-black tracking-tight border-b border-slate-800 pb-3">
-            ⚙️ Step 2: Campaign Parameter Configuration
-          </h3>
-
-          <div className="space-y-2">
-            <div className="flex justify-between items-center text-xs font-bold">
-              <label className="text-slate-300 uppercase tracking-wide text-[10px]">Daily Capital Allocation</label>
-              <span className="text-[#FF5A00] font-mono text-sm">₦{dailyBudget.toLocaleString()} / day</span>
+          {/* Structured Product Specifications */}
+          <div className="p-5 bg-[#0B132B] border border-slate-700 rounded-2xl space-y-4">
+            <div>
+              <h2 className="text-xs font-black text-white uppercase tracking-wider">
+                Key Product Specifications (Optional Buyer Info)
+              </h2>
+              <p className="text-xs text-slate-400 mt-1">
+                Add Brand, RAM, Storage, Battery, Color, or Warranty so buyers can inspect specs instantly.
+              </p>
             </div>
-            <input 
-              type="range" 
-              min="1000" 
-              max="50000" 
-              step="1000"
-              value={dailyBudget}
-              onChange={(e) => setDailyBudget(Number(e.target.value))}
-              className="w-full accent-[#FF5A00] bg-[#0B132B] h-2 rounded-lg cursor-pointer appearance-none"
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <input
+                type="text"
+                value={specs.brand}
+                onChange={(e) => handleSpecChange('brand', e.target.value)}
+                placeholder="Brand / Make (e.g. Apple, HP, Nike)"
+                className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
+              />
+              <input
+                type="text"
+                value={specs.model}
+                onChange={(e) => handleSpecChange('model', e.target.value)}
+                placeholder="Model / Edition (e.g. EliteBook 840)"
+                className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
+              />
+              <input
+                type="text"
+                value={specs.ram}
+                onChange={(e) => handleSpecChange('ram', e.target.value)}
+                placeholder="RAM (e.g. 8GB, 16GB)"
+                className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
+              />
+              <input
+                type="text"
+                value={specs.storage}
+                onChange={(e) => handleSpecChange('storage', e.target.value)}
+                placeholder="Storage (e.g. 256GB, 512GB SSD)"
+                className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
+              />
+              <input
+                type="text"
+                value={specs.battery}
+                onChange={(e) => handleSpecChange('battery', e.target.value)}
+                placeholder="Battery (e.g. 5000mAh, 92% health)"
+                className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
+              />
+              <input
+                type="text"
+                value={specs.color}
+                onChange={(e) => handleSpecChange('color', e.target.value)}
+                placeholder="Color (e.g. Midnight Blue, Silver)"
+                className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
+              />
+              <input
+                type="text"
+                value={specs.processor}
+                onChange={(e) => handleSpecChange('processor', e.target.value)}
+                placeholder="Processor (e.g. Core i7, Apple M1)"
+                className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
+              />
+              <input
+                type="text"
+                value={specs.screenSize}
+                onChange={(e) => handleSpecChange('screenSize', e.target.value)}
+                placeholder="Screen / Size (e.g. 14 inch, Size 43)"
+                className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
+              />
+              <input
+                type="text"
+                value={specs.warranty}
+                onChange={(e) => handleSpecChange('warranty', e.target.value)}
+                placeholder="Warranty / Accessories (e.g. 6 months + charger)"
+                className="w-full sm:col-span-2 bg-[#16223F] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
+              />
+            </div>
           </div>
 
+          {/* Direct File Upload via Cloudinary */}
           <div className="space-y-2">
-            <div className="flex justify-between items-center text-xs font-bold">
-              <label className="text-slate-300 uppercase tracking-wide text-[10px]">Campaign Timeline Run</label>
-              <span className="text-[#FF5A00] font-mono text-sm">{campaignDays} Days</span>
-            </div>
-            <input 
-              type="range" 
-              min="1" 
-              max="30" 
-              step="1"
-              value={campaignDays}
-              onChange={(e) => setCampaignDays(Number(e.target.value))}
-              className="w-full accent-[#FF5A00] bg-[#0B132B] h-2 rounded-lg cursor-pointer appearance-none"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <label className="block text-[10px] font-black text-slate-300 uppercase tracking-wider">
-              Premium Placement Optimization Node
+            <label className="text-xs font-black text-slate-400 uppercase tracking-wider flex items-center gap-2">
+              <UploadCloud size={16} className="text-[#FF5A00]" /> Authentic Media (Required)
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div 
-                onClick={() => setAdPlacement('sidebar')}
-                className={`p-4 rounded-xl border text-center cursor-pointer transition select-none ${
-                  adPlacement === 'sidebar' ? 'bg-[#FF5A00]/10 border-[#FF5A00]' : 'bg-[#0B132B] border-slate-800'
-                }`}
-              >
-                <p className="text-base">📋</p>
-                <p className="text-[11px] font-black uppercase mt-1">Sidebar Feed</p>
-              </div>
-
-              <div 
-                onClick={() => setAdPlacement('trending')}
-                className={`p-4 rounded-xl border text-center cursor-pointer transition select-none ${
-                  adPlacement === 'trending' ? 'bg-[#FF5A00]/10 border-[#FF5A00]' : 'bg-[#0B132B] border-slate-800'
-                }`}
-              >
-                <p className="text-base">🔥</p>
-                <p className="text-[11px] font-black uppercase mt-1">Trending Ribbon</p>
-              </div>
-
-              <div 
-                onClick={() => setAdPlacement('broadcast')}
-                className={`p-4 rounded-xl border text-center cursor-pointer transition select-none ${
-                  adPlacement === 'broadcast' ? 'bg-[#FF5A00]/10 border-[#FF5A00]' : 'bg-[#0B132B] border-slate-800'
-                }`}
-              >
-                <p className="text-base">⚡</p>
-                <p className="text-[11px] font-black uppercase mt-1">Direct Push</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* RIGHT COLUMN: METRICS & LAUNCH BUTTON */}
-        <div className="lg:col-span-5 bg-[#16223F] border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col justify-between space-y-6">
-          <div>
-            <h3 className="text-base font-black tracking-tight border-b border-slate-800 pb-3">
-              📊 Predictive Yield Metrics
-            </h3>
-            
-            <div className="mt-4 space-y-4">
-              <div className="bg-[#0B132B] p-3 rounded-xl border border-dashed border-slate-800">
-                <span className="text-[9px] text-slate-400 font-black uppercase block mb-1">
-                  {sellerMode === 'solo' ? 'Solo Offer Target' : 'Store Catalog Target'}
-                </span>
-                <span className="text-xs font-bold text-white line-clamp-1">{currentAssetTitle}</span>
-                {sellerMode === 'solo' && soloContact && (
-                  <span className="text-[10px] text-[#FF5A00] block mt-1 font-semibold">📞 Direct Contact: {soloContact}</span>
+            <div className="bg-[#0B132B] border-2 border-dashed border-slate-700 hover:border-[#FF5A00] transition-colors rounded-2xl p-6 text-center relative cursor-pointer">
+              <input
+                type="file"
+                accept="image/*,video/*"
+                onChange={handleFileChange}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              />
+              <div className="flex flex-col items-center justify-center gap-2 pointer-events-none">
+                {mediaFile ? (
+                  <span className="text-emerald-400 font-bold flex items-center gap-2">
+                    <CheckCircle size={16} /> {mediaFile.name} ready to upload
+                  </span>
+                ) : (
+                  <>
+                    <span className="text-white font-bold text-sm">Tap here to upload a photo/video from your device</span>
+                    <span className="text-[10px] text-slate-500">Fast Cloudinary Secure Upload Enabled.</span>
+                  </>
                 )}
               </div>
-
-              <div className="bg-[#0B132B] p-3.5 rounded-xl border border-slate-900 flex justify-between items-center">
-                <div>
-                  <span className="text-[9px] text-slate-400 font-black uppercase block">Estimated Views</span>
-                  <span className="text-xs font-semibold text-slate-300 font-mono">{activePlacement.name}</span>
-                </div>
-                <span className="text-xl font-black text-white font-mono">{estimatedImpressions.toLocaleString()}+</span>
-              </div>
-
-              <div className="bg-[#0B132B] p-3.5 rounded-xl border border-slate-900 flex justify-between items-center">
-                <div>
-                  <span className="text-[9px] text-slate-400 font-black uppercase block">Estimated Clicks / Leads</span>
-                  <span className="text-xs font-semibold text-slate-300 font-mono">Conversion Rate ({(activePlacement.conversions * 100)}%)</span>
-                </div>
-                <span className="text-xl font-black text-emerald-400 font-mono">{estimatedClicks.toLocaleString()}+</span>
-              </div>
             </div>
           </div>
 
-          <div className="space-y-4 pt-4 border-t border-slate-800">
-            <div className="flex justify-between items-end">
-              <div>
-                <span className="text-[10px] font-black uppercase text-slate-400 block">Total Investment</span>
-                <span className="text-[10px] text-slate-500">{campaignDays} days @ ₦{dailyBudget.toLocaleString()}/day</span>
-              </div>
-              <span className="text-2xl font-black text-[#FF5A00] font-mono">₦{totalInvestment.toLocaleString()}</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleLaunchCampaign}
-              className="w-full py-4 bg-[#FF5A00] hover:bg-orange-600 text-white font-bold rounded-2xl shadow-lg shadow-orange-600/30 transition cursor-pointer uppercase text-xs tracking-wider font-mono flex items-center justify-center gap-2"
-            >
-              <span>🚀 Launch Campaign via Paystack</span>
-            </button>
+          {/* Description */}
+          <div className="space-y-2">
+            <label className="text-xs font-black text-slate-400 uppercase tracking-wider">Description &amp; Details</label>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              required
+              rows="4"
+              placeholder={isMerchantMode ? "Describe product specs, warranty, and box contents..." : "Describe your item condition, service coverage, or working hours..."}
+              className="w-full bg-[#0B132B] border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#FF5A00] transition-colors resize-none"
+            ></textarea>
           </div>
-        </div>
 
+          {/* Location */}
+          <div className="space-y-2">
+            <label className="text-xs font-black text-slate-400 uppercase tracking-wider flex items-center gap-2">
+              <MapPin size={14} /> {isMerchantMode ? 'Escrow Fulfillment Hub' : 'Service Area / City & State'}
+            </label>
+            {isMerchantMode ? (
+              <select
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                className="w-full bg-[#0B132B] border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#FF5A00] transition-colors cursor-pointer"
+              >
+                <option value="Lagos Hub">Lagos Escrow Hub</option>
+                <option value="Abuja Hub">Abuja Escrow Hub</option>
+                <option value="Port Harcourt Hub">Port Harcourt Escrow Hub</option>
+              </select>
+            ) : (
+              <input
+                type="text"
+                required
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="e.g. Surulere, Lagos or Wuse 2, Abuja"
+                className="w-full bg-[#0B132B] border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#FF5A00] transition-colors"
+              />
+            )}
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-[#FF5A00] hover:bg-[#e05000] text-white font-black py-4 rounded-xl transition-all shadow-[0_4px_20px_rgba(255,90,0,0.4)] disabled:opacity-50 cursor-pointer text-sm uppercase tracking-wider border-none mt-4 flex justify-center items-center gap-2"
+          >
+            {loading ? (
+              <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> Uploading Media &amp; Publishing...</>
+            ) : (
+              <><ShieldCheck size={18} /> {isMerchantMode ? 'Publish Merchant Product' : 'Publish Classified Listing'}</>
+            )}
+          </button>
+        </form>
       </div>
-    </main>
+    </div>
   );
 }
