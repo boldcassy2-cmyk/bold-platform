@@ -259,7 +259,7 @@ export default function SellerDashboard() {
                         )}
                       </div>
                       <h3 className="text-white font-bold text-base line-clamp-1">{item.title}</h3>
-                      <p className="text-[#FF5A00] font-black text-xl mt-1">?{Number(item.price).toLocaleString()}</p>
+                      <p className="text-[#FF5A00] font-black text-xl mt-1">₦{Number(item.price).toLocaleString()}</p>
                       <p className="text-xs text-slate-400 mt-2 flex items-center gap-1">
                         <MapPin size={12} /> {item.location || 'Location not specified'}
                       </p>
@@ -457,7 +457,7 @@ export default function SellerDashboard() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-black text-slate-400 uppercase tracking-wider">Price (?)</label>
+                  <label className="text-xs font-black text-slate-400 uppercase tracking-wider">Price (₦)</label>
                   <input
                     type="number"
                     required

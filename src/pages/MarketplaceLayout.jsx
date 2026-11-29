@@ -586,7 +586,7 @@ export default function MarketplaceLayout({
                           Price
                         </p>
                         <p className="text-2xl sm:text-3xl font-black text-[#0B132B] tracking-tight">
-                          ?{Number(item.price || 0).toLocaleString('en-NG')}
+                          ₦{Number(item.price || 0).toLocaleString('en-NG')}
                         </p>
                       </div>
                     </div>
