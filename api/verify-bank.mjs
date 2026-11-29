@@ -5,6 +5,64 @@ const ALLOWED_ORIGINS = [
   'http://localhost:3000',
 ];
 
+const MAX_BANK_PAGES = 15;
+
+async function fetchAllNigerianBanks(secretKey) {
+  const seenCodes = new Set();
+  const seenCursors = new Set();
+  const banks = [];
+  let nextCursor = null;
+
+  for (let page = 0; page < MAX_BANK_PAGES; page++) {
+    const params = new URLSearchParams({
+      country: 'nigeria',
+      use_cursor: 'true',
+      perPage: '100',
+    });
+
+    if (nextCursor) {
+      params.set('next', nextCursor);
+    }
+
+    const bankRes = await fetch(
+      `https://api.paystack.co/bank?${params.toString()}`,
+      {
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+        },
+      }
+    );
+
+    const bankJson = await bankRes.json();
+    if (!bankRes.ok || !bankJson.status) {
+      const err = new Error(bankJson.message || 'Unable to load Nigerian bank list.');
+      err.statusCode = bankRes.status || 502;
+      throw err;
+    }
+
+    for (const b of bankJson.data || []) {
+      if (b.active && !b.is_deleted && b.code && !seenCodes.has(b.code)) {
+        seenCodes.add(b.code);
+        banks.push({
+          name: b.name,
+          code: b.code,
+          type: b.type || 'nuban',
+        });
+      }
+    }
+
+    const cursor = bankJson.meta?.next || null;
+    if (!cursor || seenCursors.has(cursor)) {
+      break;
+    }
+
+    seenCursors.add(cursor);
+    nextCursor = cursor;
+  }
+
+  return banks.sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export default async function handler(req, res) {
   const origin = req.headers.origin;
   if (origin && ALLOWED_ORIGINS.includes(origin)) {
@@ -26,39 +84,22 @@ export default async function handler(req, res) {
     });
   }
 
-  // GET /api/verify-bank -> Return active Nigerian banks & bank codes
+  // GET /api/verify-bank -> Return every active Nigerian bank & fintech via cursor pagination
   if (req.method === 'GET') {
     try {
-      const bankRes = await fetch(
-        'https://api.paystack.co/bank?country=nigeria&perPage=100',
-        {
-          headers: {
-            Authorization: `Bearer ${secretKey}`,
-          },
-        }
-      );
-
-      const bankJson = await bankRes.json();
-      if (!bankRes.ok || !bankJson.status) {
-        return res.status(bankRes.status || 502).json({
-          ok: false,
-          error: bankJson.message || 'Unable to load Nigerian bank list.',
-        });
-      }
-
-      const seen = new Set();
-      const banks = (bankJson.data || [])
-        .filter((b) => b.active && b.code && !seen.has(b.code) && seen.add(b.code))
-        .map((b) => ({ name: b.name, code: b.code }))
-        .sort((a, b) => a.name.localeCompare(b.name));
+      const banks = await fetchAllNigerianBanks(secretKey);
 
       res.setHeader('Cache-Control', 's-maxage=86400, stale-while-revalidate');
-      return res.status(200).json({ ok: true, banks });
+      return res.status(200).json({
+        ok: true,
+        count: banks.length,
+        banks,
+      });
     } catch (err) {
       console.error('Paystack bank list error:', err);
-      return res.status(500).json({
+      return res.status(err.statusCode || 500).json({
         ok: false,
-        error: 'Failed to reach Paystack bank directory.',
+        error: err.message || 'Failed to reach Paystack bank directory.',
       });
     }
   }
