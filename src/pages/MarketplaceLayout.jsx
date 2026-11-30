@@ -41,6 +41,8 @@ const SOLO_CATEGORY_MAP = {
   "Electronics, Phones & Repairs": ["Mobile Phones & Accessories", "Laptops, Desktops & Printers", "Phone & Laptop Repair Technicians", "TVs, Audio & Home Theater", "Video Games & Consoles", "Smartwatches & Gadgets"],
   "Home, Cleaning & Domestic Services": ["Home & Office Furniture", "Kitchen Appliances & Utensils", "Bedding, Curtains & Interior Decor", "Generators & Power Equipment", "Laundry, Dry Cleaning & Ironing", "Home & Office Cleaning Services", "Fumigation & Pest Control"],
   "Vehicles & Automotive Sales": ["Cars (Brand New, Tokunbo & Nigerian Used)", "Motorcycles (Okada) & Tricycles (Keke)", "Buses, Trucks & Heavy Duty", "Auto Spare Parts, Batteries & Engine Oil"],
+  "Hotels, Resorts & Hospitality": ["Hotels & Resorts", "Guest Houses & Lodges", "Shortlets & Serviced Apartments", "Event Halls & Banquet Centers", "Lounges, Bars & Restaurants"],
+  "Health, Clinics & Pharmacy": ["Clinics & Hospitals", "Pharmacies & Medicine Stores", "Dental & Optical Clinics", "Labs, Diagnostics & Home Care"],
   "Real Estate & Accommodation": ["Houses & Apartments for Rent", "Houses for Sale", "Shortlets & Serviced Apartments", "Land & Plots", "Shops, Offices & Warehouses", "Estate Agents & Property Managers"],
   "Events, Media & Rentals": ["Photographers & Videographers", "DJs, MCs & Live Bands", "Event Planners & Decorators", "Canopy, Chair & Sound Rentals", "Printing Press, Banners & Branding"],
   "Digital, Logistics & Professional Services": ["Web & App Development", "Graphic Design & Video Editing", "Social Media & Digital Marketing", "Freelance Writing, Typing & Business Centers", "Dispatch Riders, Logistics & Haulage", "Legal, Accounting & CAC Registration"]
