@@ -188,6 +188,17 @@ service cloud.firestore {
     }
 
     // =========================================================================
+    // 6B. PROMOTIONS LOG (/promotions_log/{logId})
+    // =========================================================================
+    match /promotions_log/{logId} {
+      allow create: if isSignedIn()
+        && request.resource.data.productId is string
+        && request.resource.data.amount is number;
+      allow read: if isStaffOrCeo() || (isSignedIn() && resource.data.sellerId == request.auth.uid);
+      allow update, delete: if false;
+    }
+
+    // =========================================================================
     // 7. DEFAULT DENY CATCH-ALL
     // =========================================================================
     match /{document=**} {

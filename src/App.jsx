@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense, Component } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense, Component } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { db, auth } from './firebase';
 import {
@@ -308,8 +308,11 @@ function AppContent() {
   };
 
   const sortInventoryPriorities = (items) => {
-    const getWeight = (placement) => {
-      switch (placement) {
+    const nowMs = Date.now();
+    const getWeight = (promo) => {
+      if (!promo || promo.active === false) return 0;
+      if (promo.expiresAt && new Date(promo.expiresAt).getTime() < nowMs) return 0;
+      switch (promo.adPlacement) {
         case 'broadcast': return 3;
         case 'trending': return 2;
         case 'sidebar': return 1;
@@ -317,8 +320,8 @@ function AppContent() {
       }
     };
     return [...items].sort((a, b) => {
-      const weightA = getWeight(a?.promotionSettings?.adPlacement);
-      const weightB = getWeight(b?.promotionSettings?.adPlacement);
+      const weightA = getWeight(a?.promotionSettings);
+      const weightB = getWeight(b?.promotionSettings);
       if (weightB !== weightA) return weightB - weightA;
       const timeA = a?.createdAt?.seconds || (a?.dateAdded ? new Date(a.dateAdded).getTime() / 1000 : 0);
       const timeB = b?.createdAt?.seconds || (b?.dateAdded ? new Date(b.dateAdded).getTime() / 1000 : 0);
