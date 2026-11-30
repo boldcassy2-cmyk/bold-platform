@@ -78,7 +78,10 @@ export default function AddProduct({ currentUser }) {
   const [description, setDescription] = useState('');
   const [condition, setCondition] = useState('brand_new');
   const [location, setLocation] = useState('Lagos Hub');
-  const [mediaFile, setMediaFile] = useState(null);
+  const MAX_IMAGES = 5;
+  const MAX_VIDEO_MB = 30;
+  const [imageFiles, setImageFiles] = useState([]);
+  const [videoFile, setVideoFile] = useState(null);
   const [specs, setSpecs] = useState(INITIAL_SPECS);
 
   const [loading, setLoading] = useState(false);
@@ -261,7 +264,8 @@ export default function AddProduct({ currentUser }) {
       setPrice('');
       setAffiliateCommission(0);
       setDescription('');
-      setMediaFile(null);
+      setImageFiles([]);
+      setVideoFile(null);
       setSpecs(INITIAL_SPECS);
 
       const firstCat = Object.keys(activeCategoryMap)[0];
