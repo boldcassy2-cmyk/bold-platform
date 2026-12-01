@@ -432,6 +432,35 @@ export default function ProductDetails({
                 </span>
               </div>
 
+            {mediaItems.length > 1 && (
+              <div className="px-4 sm:px-6 py-3 bg-white border-t border-slate-100 flex items-center gap-2.5 overflow-x-auto">
+                {mediaItems.map((item, idx) => (
+                  <button
+                    key={`${item.url}-${idx}`}
+                    type="button"
+                    onClick={() => setActiveMediaIndex(idx)}
+                    className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
+                      idx === safeIndex
+                        ? 'border-[#FF5A00] ring-2 ring-[#FF5A00]/30 scale-105'
+                        : 'border-slate-200 opacity-75 hover:opacity-100'
+                    }`}
+                  >
+                    {item.type === 'video' ? (
+                      <div className="w-full h-full bg-[#0B132B] text-white flex flex-col items-center justify-center text-[10px] font-black">
+                        <span>▶ VIDEO</span>
+                      </div>
+                    ) : (
+                      <img
+                        src={item.url}
+                        alt={`Thumbnail ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+
               <h1 className="text-2xl sm:text-3xl font-black text-[#0B132B] leading-tight">
                 {product.title}
               </h1>
