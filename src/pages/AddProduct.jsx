@@ -166,6 +166,56 @@ export default function AddProduct({ currentUser }) {
       setMediaFile(e.target.files[0]);
     }
   };
+  const handleImagesChange = (e) => {
+    const picked = Array.from(e.target.files || []).filter((f) => f.type.startsWith('image/'));
+    e.target.value = '';
+    if (!picked.length) return;
+    setImageFiles((prev) => {
+      const remaining = MAX_IMAGES - prev.length;
+      if (remaining <= 0) {
+        alert("You can upload up to " + MAX_IMAGES + " images per listing.");
+        return prev;
+      }
+      if (picked.length > remaining) {
+        alert("Only " + remaining + " more image(s) allowed (maximum " + MAX_IMAGES + ").");
+      }
+      return [...prev, ...picked.slice(0, remaining)];
+    });
+  };
+
+  const handleRemoveImage = (indexToRemove) => {
+    setImageFiles((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+  };
+
+  const handleVideoChange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('video/')) {
+      alert("Please select a valid video file (MP4, MOV, WebM).");
+      return;
+    }
+    if (file.size / (1024 * 1024) > MAX_VIDEO_MB) {
+      alert("Video must be " + MAX_VIDEO_MB + " MB or smaller.");
+      return;
+    }
+    setVideoFile(file);
+  };
+
+  const uploadToCloudinary = async (file, resourceType = 'image') => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+    fd.append("cloud_name", CLOUDINARY_CLOUD_NAME);
+    const res = await fetch(
+      "https://api.cloudinary.com/v1_1/" + CLOUDINARY_CLOUD_NAME + "/" + resourceType + "/upload",
+      { method: "POST", body: fd }
+    );
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || "Cloudinary upload failed");
+    return data.secure_url;
+  };
+
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -175,8 +225,8 @@ export default function AddProduct({ currentUser }) {
       return;
     }
 
-    if (!imageFiles[0]) {
-      alert("Anti-Fraud Security: You must upload a real photo or video of the item or service.");
+    if (!imageFiles.length) {
+      alert("Anti-Fraud Security: Please upload at least 1 photo (up to " + MAX_IMAGES + " photos) of the item or service.");
       return;
     }
 
@@ -210,22 +260,18 @@ export default function AddProduct({ currentUser }) {
         console.warn("Could not fetch seller profile:", err);
       }
 
-      const formData = new FormData();
-      formData.append("file", imageFiles[0]);
-      formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
-      formData.append("cloud_name", CLOUDINARY_CLOUD_NAME);
-
-      const cloudinaryResponse = await fetch(
-        `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,
-        { method: "POST", body: formData }
-      );
-
-      const cloudinaryData = await cloudinaryResponse.json();
-      if (!cloudinaryResponse.ok) {
-        throw new Error(cloudinaryData.error?.message || "Cloudinary upload failed");
+      const uploadedImageUrls = [];
+      for (const imgFile of imageFiles.slice(0, MAX_IMAGES)) {
+        const url = await uploadToCloudinary(imgFile, 'image');
+        uploadedImageUrls.push(url);
       }
 
-      const secureImageUrl = cloudinaryData.secure_url;
+      let uploadedVideoUrl = '';
+      if (videoFile) {
+        uploadedVideoUrl = await uploadToCloudinary(videoFile, 'video');
+      }
+
+      const secureImageUrl = uploadedImageUrls[0];
       const safeCommission =
         enforcedSellerType === 'merchant'
           ? Math.min(25, Math.max(0, Number(affiliateCommission || 0)))
@@ -237,7 +283,7 @@ export default function AddProduct({ currentUser }) {
 
       await addDoc(collection(db, 'products'), {
         title: title.trim(),
-        price: Number(price),
+        price: Number(String(price).replace(/[^0-9.]/g, '')),
         affiliateCommission: safeCommission,
         description: description.trim(),
         category,
@@ -248,8 +294,6 @@ export default function AddProduct({ currentUser }) {
         condition,
         specifications: cleanedSpecs,
         img: secureImageUrl,
-        images: uploadedImageUrls,
-        videoUrl: uploadedVideoUrl,
         images: uploadedImageUrls,
         videoUrl: uploadedVideoUrl,
         sellerId: auth.currentUser.uid,
@@ -587,14 +631,13 @@ export default function AddProduct({ currentUser }) {
             <div className="bg-[#0B132B] border-2 border-dashed border-slate-700 hover:border-[#FF5A00] transition-colors rounded-2xl p-6 text-center relative cursor-pointer">
               <input
                 type="file"
-                accept="image/*,video/*"
-                onChange={handleFileChange}
+                accept="image/*" multiple onChange={handleImagesChange}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
               />
               <div className="flex flex-col items-center justify-center gap-2 pointer-events-none">
-                {imageFiles[0] ? (
+                {imageFiles.length > 0 ? (
                   <span className="text-emerald-400 font-bold flex items-center gap-2">
-                    <CheckCircle size={16} /> {imageFiles[0].name} ready to upload
+                    <CheckCircle size={16} /> {imageFiles.length}/{MAX_IMAGES} photo(s) ready ({imageFiles[0].name})
                   </span>
                 ) : (
                   <>

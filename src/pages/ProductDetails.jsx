@@ -36,6 +36,7 @@ export default function ProductDetails({
   const [loading, setLoading] = useState(!product);
   const [quantity, setQuantity] = useState(1);
   const [copied, setCopied] = useState(false);
+  const [activeMediaIndex, setActiveMediaIndex] = useState(0);
   const [sellerContact, setSellerContact] = useState({ whatsapp: '', phone: '' });
 
   useEffect(() => {
@@ -147,9 +148,29 @@ export default function ProductDetails({
 
   const isSolo = product.sellerType === 'solo';
   const displayLocation = product.area || product.location || 'Nigeria';
-  const mediaUrl = product.img || product.image || product.mediaUrl || '';
-  const isVideo = typeof mediaUrl === 'string' && mediaUrl.toLowerCase().endsWith('.mp4');
-  const hasMedia = typeof mediaUrl === 'string' && mediaUrl.startsWith('http');
+  const rawImages = Array.isArray(product.images) ? product.images : [];
+  const fallbackImg = product.img || product.image || product.mediaUrl || '';
+  const allMediaUrls = [...rawImages, fallbackImg]
+    .filter((u) => typeof u === 'string' && u.startsWith('http'));
+  const uniquePhotos = Array.from(new Set(allMediaUrls))
+    .filter((u) => !u.toLowerCase().match(/\.(mp4|mov|webm)(\?|$)/) && !u.includes('/video/upload/'))
+    .slice(0, 5);
+
+  const explicitVideo =
+    (typeof product.videoUrl === 'string' && product.videoUrl.startsWith('http') && product.videoUrl) ||
+    allMediaUrls.find((u) => u.toLowerCase().match(/\.(mp4|mov|webm)(\?|$)/) || u.includes('/video/upload/')) ||
+    '';
+
+  const mediaItems = [
+    ...uniquePhotos.map((url) => ({ type: 'image', url })),
+    ...(explicitVideo ? [{ type: 'video', url: explicitVideo }] : [])
+  ];
+
+  const safeIndex = activeMediaIndex < mediaItems.length ? activeMediaIndex : 0;
+  const currentMedia = mediaItems[safeIndex] || null;
+  const hasMedia = Boolean(currentMedia);
+  const isVideo = currentMedia?.type === 'video';
+  const mediaUrl = currentMedia?.url || '';
   const sellerId = product.sellerId || product.merchantId || product.ownerUid;
   const sellerName =
     product.sellerName || (isSolo ? 'Bold.ng Solo Seller' : 'Verified Bold.ng Merchant');
