@@ -1,3 +1,4 @@
+import FestiveSeasonBanner from './components/FestiveSeasonBanner';
 import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense, Component } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { db, auth } from './firebase';
@@ -513,6 +514,11 @@ function AppContent() {
     <div className="min-h-screen overflow-x-hidden bg-[#0B132B] text-white antialiased font-sans pb-10 selection:bg-[#FF6B00] selection:text-white flex flex-col justify-between">
       <div>
         {location.pathname !== '/escrow-checkout' && (
+          <>
+          <FestiveSeasonBanner
+            onExploreDeals={() => setCurrentPage('discover')}
+            onListItem={() => setCurrentPage('sell')}
+          />
           <header className="bg-[#16223F]/95 backdrop-blur-md py-3 sm:py-4 px-3.5 sm:px-6 sticky top-0 z-50 shadow-xl border-b-2 border-[#FF6B00]">
             <div className="max-w-7xl mx-auto flex flex-col gap-3">
               <div className="flex justify-between items-center w-full gap-2 sm:gap-4">
@@ -683,6 +689,7 @@ function AppContent() {
               )}
             </div>
           </header>
+          </>
         )}
 
         <ViewErrorBoundary onNavigate={setCurrentPage}>
@@ -737,7 +744,7 @@ function AppContent() {
               />
               <Route
                 path="/promotions"
-                element={currentUser ? <Promotions uploadedItems={userListings} onNavigate={setCurrentPage} /> : <Navigate to="/signup" replace />}
+                element={currentUser ? <Promotions uploadedItems={userListings} currentUser={currentUser} onNavigate={setCurrentPage} /> : <Navigate to="/signup" replace />}
               />
               <Route
                 path="/escrow"

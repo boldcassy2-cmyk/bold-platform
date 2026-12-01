@@ -175,7 +175,7 @@ export default function AddProduct({ currentUser }) {
       return;
     }
 
-    if (!mediaFile) {
+    if (!imageFiles[0]) {
       alert("Anti-Fraud Security: You must upload a real photo or video of the item or service.");
       return;
     }
@@ -211,7 +211,7 @@ export default function AddProduct({ currentUser }) {
       }
 
       const formData = new FormData();
-      formData.append("file", mediaFile);
+      formData.append("file", imageFiles[0]);
       formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
       formData.append("cloud_name", CLOUDINARY_CLOUD_NAME);
 
@@ -248,6 +248,10 @@ export default function AddProduct({ currentUser }) {
         condition,
         specifications: cleanedSpecs,
         img: secureImageUrl,
+        images: uploadedImageUrls,
+        videoUrl: uploadedVideoUrl,
+        images: uploadedImageUrls,
+        videoUrl: uploadedVideoUrl,
         sellerId: auth.currentUser.uid,
         merchantId: enforcedSellerType === 'merchant' ? auth.currentUser.uid : null,
         sellerEmail: auth.currentUser.email,
@@ -588,9 +592,9 @@ export default function AddProduct({ currentUser }) {
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
               />
               <div className="flex flex-col items-center justify-center gap-2 pointer-events-none">
-                {mediaFile ? (
+                {imageFiles[0] ? (
                   <span className="text-emerald-400 font-bold flex items-center gap-2">
-                    <CheckCircle size={16} /> {mediaFile.name} ready to upload
+                    <CheckCircle size={16} /> {imageFiles[0].name} ready to upload
                   </span>
                 ) : (
                   <>
