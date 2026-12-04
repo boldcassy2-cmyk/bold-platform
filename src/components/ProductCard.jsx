@@ -45,7 +45,7 @@ export default function ProductCard({ product }) {
             </span>
           ) : (
             <span className="rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-[#0B132B] shadow-sm">
-              Solo Seller
+              {product.sellerName || 'Bold.ng Store'}
             </span>
           )}
         </div>

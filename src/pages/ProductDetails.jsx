@@ -342,11 +342,11 @@ export default function ProductDetails({
               >
                 {isSolo ? (
                   <>
-                    <UserCheck size={14} /> Solo Seller / Service
+                    <UserCheck size={14} /> {product.sellerName || 'Bold.ng Seller'}
                   </>
                 ) : (
                   <>
-                    <ShieldCheck size={14} className="text-[#FF5A00]" /> Escrow Verified Merchant
+                    <ShieldCheck size={14} className="text-[#FF5A00]" /> {product.sellerName || 'Bold.ng Store'}
                   </>
                 )}
               </span>
@@ -576,7 +576,7 @@ export default function ProductDetails({
                   <div className="min-w-0">
                     <p className="text-sm font-black text-[#0B132B] truncate">{sellerName}</p>
                     <p className="text-xs text-slate-500 truncate">
-                      {isSolo ? 'Solo Seller / Service Provider' : 'Verified Bold.ng Merchant'}
+                      {product.sellerName || 'Bold.ng Seller'}
                     </p>
                   </div>
                 </div>

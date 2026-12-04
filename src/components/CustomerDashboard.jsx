@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Package, User, Landmark, ShieldCheck, CheckCircle, Save, Loader2, Store, Share2 } from 'lucide-react';
+import { Package, User, Landmark, ShieldCheck, CheckCircle, Save, Loader2, Store, Share2, TrendingUp } from 'lucide-react';
 import { db } from '../firebase';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import AffiliatePanel from './AffiliatePanel';

@@ -16,36 +16,47 @@ import {
   Eye
 } from 'lucide-react';
 
-// --- AMAZON-STANDARD MERCHANT CATEGORIES ---
-const MERCHANT_CATEGORY_MAP = {
-  "Electronics & Computing": ["Smartphones & Tablets", "Laptops & Desktops", "Televisions & Home Theater", "Audio, Headphones & Speakers", "Cameras & Photography", "Gaming Consoles & Accessories", "Smartwatches & Wearables"],
-  "Fashion & Apparel": ["Men's Clothing", "Women's Clothing", "Footwear & Sneakers", "Watches, Bags & Luggage", "Jewelry & Accessories", "Kids & Baby Fashion"],
-  "Home, Kitchen & Appliances": ["Large Appliances (Fridges, ACs, Washers)", "Small Kitchen Appliances", "Furniture & Home Decor", "Bedding & Bath", "Power, Generators & Solar Systems", "Lighting & Smart Home"],
-  "Health, Beauty & Personal Care": ["Skincare & Cosmetics", "Fragrances & Perfumes", "Hair Care & Styling Tools", "Vitamins, Supplements & Wellness", "Personal Grooming Devices"],
-  "Supermarket & Groceries": ["Beverages & Drinks", "Packaged & Canned Foods", "Household Cleaning Supplies", "Cooking Oils, Grains & Spices", "Snacks & Confectionery"],
-  "Phones & Computing Accessories": ["Chargers, Cables & Power Banks", "Phone Cases & Screen Protectors", "Storage Drives & Memory Cards", "Printers, Scanners & Ink", "Networking & Routers"],
-  "Office, School & Books": ["Office Furniture & Supplies", "Stationery & Writing Materials", "Physical Books & Textbooks", "Business & POS Equipment"],
-  "Sports, Fitness & Outdoors": ["Gym & Exercise Equipment", "Sportswear & Footwear", "Bicycles & Scooters", "Camping & Outdoor Gear"],
-  "Baby, Kids & Toys": ["Diapers & Baby Care", "Strollers, Cribs & Car Seats", "Educational Toys & Games", "Baby Feeding & Formula"],
-  "Automotive & Industrial": ["Car Electronics & Dashcams", "Tires, Batteries & Engine Oils", "Genuine Spare Parts", "Power Tools & Hardware"]
+// --- UNIFIED BOLD.NG CATEGORIES (SYNCED WITH ADDPRODUCT & SELLERDASHBOARD) ---
+const UNIFIED_CATEGORY_MAP = {
+  "Computers": ["Laptops", "Desktops", "Monitors", "Computer Accessories", "Printers & Scanners"],
+  "Phones & Tablets": ["Smartphones", "Tablets", "Smartwatches", "Phone Accessories"],
+  "Electronics": ["TVs & Displays", "Audio & Speakers", "Cameras", "Gaming Consoles", "Solar & Inverters"],
+  "Vehicles": ["Cars", "SUVs & Trucks", "Motorcycles", "Vehicle Parts"],
+  "Real Estate": ["Apartments & Flats", "Houses", "Land & Plots", "Commercial Property", "Shortlet"],
+  "Fashion": ["Men Clothing", "Women Clothing", "Shoes", "Bags & Watches", "Jewelry"],
+  "Home & Furniture": ["Living Room", "Bedroom", "Kitchen Appliances", "Office Furniture"],
+  "Health & Beauty": ["Skincare", "Perfumes", "Hair Care", "Makeup"],
+  "Services & Jobs": ["Tech & IT", "Repairs", "Logistics", "Artisans & Handwork", "Professional Services"],
+  "Others": ["General", "Supermarket & Groceries", "Agriculture", "Events & Rentals"]
 };
 
-// --- JIJI-STYLE SOLO SELLER, HANDWORK & SERVICES CATEGORIES ---
-const SOLO_CATEGORY_MAP = {
-  "Artisans, Handwork & Construction": ["Electricians & House Wiring", "Plumbers & Borehole Technicians", "Painters, Screeding & POP Installers", "Iron Benders, Welders & Fabricators", "Bricklayers, Masons & Tilers", "Carpenters & Furniture Makers", "Aluminum, Glass & Roofing Installers", "AC, Fridge & Appliance Repairers", "Generator Mechanics", "Solar & Inverter Installers"],
-  "Auto Services & Roadside Repairs": ["Vulcanizers & Tire Services", "Auto Mechanics (Engine & Gear)", "Auto Electricians (Rewirers)", "Panel Beaters & Auto Painters", "Car Wash & Auto Detailing", "Towing & Roadside Recovery"],
-  "Fashion, Tailoring & Thrift (Okirika)": ["Tailors & Bespoke Fashion Designers", "Shoemakers, Cobblers & Leatherworks", "Okirika / Thrift & Fairly Used Clothing", "Men's & Women's Ready-to-Wear", "Fabrics, Ankara, Lace & Aso-Oke", "Bags, Footwear & Wristwatches", "Bead Makers & Jewelry"],
-  "Beauty, Grooming & Personal Care": ["Barbing Salons", "Hairdressers, Braiding & Wig Makers", "Makeup Artists (MUA)", "Nail & Lash Technicians", "Skincare, Cosmetics & Perfumes", "Spa, Massage & Wellness"],
-  "Education, Schools & Digital Learning": ["Creche, Kindergarten & Nursery Schools", "Primary Schools", "Secondary Schools", "Universities, Polytechnics & Colleges", "Exam Coaching (WAEC, JAMB, NECO, IELTS)", "Home Tutors & Private Lesson Teachers", "Vocational & Skill Acquisition Centers", "Online Tutorials & Video Courses", "E-Books, PDFs & Study Guides"],
-  "Food, Catering & Agriculture": ["Local Food Vendors & Bukas", "Event Caterers & Outdoor Cooking", "Bakers, Cakes, Pastries & Small Chops", "Raw Foodstuffs & Bulk Groceries", "Meat, Fish & Frozen Foods", "Poultry, Livestock & Farm Produce", "Palm Oil, Honey & Natural Spices"],
-  "Electronics, Phones & Repairs": ["Mobile Phones & Accessories", "Laptops, Desktops & Printers", "Phone & Laptop Repair Technicians", "TVs, Audio & Home Theater", "Video Games & Consoles", "Smartwatches & Gadgets"],
-  "Home, Cleaning & Domestic Services": ["Home & Office Furniture", "Kitchen Appliances & Utensils", "Bedding, Curtains & Interior Decor", "Generators & Power Equipment", "Laundry, Dry Cleaning & Ironing", "Home & Office Cleaning Services", "Fumigation & Pest Control"],
-  "Vehicles & Automotive Sales": ["Cars (Brand New, Tokunbo & Nigerian Used)", "Motorcycles (Okada) & Tricycles (Keke)", "Buses, Trucks & Heavy Duty", "Auto Spare Parts, Batteries & Engine Oil"],
-  "Hotels, Resorts & Hospitality": ["Hotels & Resorts", "Guest Houses & Lodges", "Shortlets & Serviced Apartments", "Event Halls & Banquet Centers", "Lounges, Bars & Restaurants"],
-  "Health, Clinics & Pharmacy": ["Clinics & Hospitals", "Pharmacies & Medicine Stores", "Dental & Optical Clinics", "Labs, Diagnostics & Home Care"],
-  "Real Estate & Accommodation": ["Houses & Apartments for Rent", "Houses for Sale", "Shortlets & Serviced Apartments", "Land & Plots", "Shops, Offices & Warehouses", "Estate Agents & Property Managers"],
-  "Events, Media & Rentals": ["Photographers & Videographers", "DJs, MCs & Live Bands", "Event Planners & Decorators", "Canopy, Chair & Sound Rentals", "Printing Press, Banners & Branding"],
-  "Digital, Logistics & Professional Services": ["Web & App Development", "Graphic Design & Video Editing", "Social Media & Digital Marketing", "Freelance Writing, Typing & Business Centers", "Dispatch Riders, Logistics & Haulage", "Legal, Accounting & CAC Registration"]
+const MERCHANT_CATEGORY_MAP = UNIFIED_CATEGORY_MAP;
+const SOLO_CATEGORY_MAP = UNIFIED_CATEGORY_MAP;
+
+// Legacy category aliases so older listings still appear under the new categories
+const LEGACY_CATEGORY_ALIASES = {
+  "Electronics & Computing": ["Computers", "Phones & Tablets", "Electronics"],
+  "Electronics, Phones & Repairs": ["Computers", "Phones & Tablets", "Electronics"],
+  "Phones & Computing Accessories": ["Computers", "Phones & Tablets"],
+  "Fashion & Apparel": ["Fashion"],
+  "Fashion, Tailoring & Thrift (Okirika)": ["Fashion"],
+  "Home, Kitchen & Appliances": ["Home & Furniture"],
+  "Home, Cleaning & Domestic Services": ["Home & Furniture", "Services & Jobs"],
+  "Health, Beauty & Personal Care": ["Health & Beauty"],
+  "Beauty, Grooming & Personal Care": ["Health & Beauty"],
+  "Vehicles & Automotive Sales": ["Vehicles"],
+  "Automotive & Industrial": ["Vehicles"],
+  "Real Estate & Accommodation": ["Real Estate"],
+  "Artisans, Handwork & Construction": ["Services & Jobs"],
+  "Auto Services & Roadside Repairs": ["Services & Jobs"],
+  "Digital, Logistics & Professional Services": ["Services & Jobs"]
+};
+
+const matchesCategory = (itemCategory, selectedCat) => {
+  if (selectedCat === 'All') return true;
+  if (itemCategory === selectedCat) return true;
+  const aliases = LEGACY_CATEGORY_ALIASES[itemCategory];
+  return Array.isArray(aliases) && aliases.includes(selectedCat);
 };
 
 const CONDITION_LABELS = {
@@ -138,7 +149,7 @@ export default function MarketplaceLayout({
     const q = searchQuery.trim().toLowerCase();
 
     return tabItems.filter((item) => {
-      if (selectedCategory !== 'All' && item.category !== selectedCategory) return false;
+      if (selectedCategory !== 'All' && !matchesCategory(item.category, selectedCategory)) return false;
       if (selectedSubCategory !== 'All' && item.subCategory !== selectedSubCategory) return false;
       if (selectedLocation !== 'All') {
         const itemLoc = (item.area || item.location || '').trim().toLowerCase();
@@ -165,7 +176,7 @@ export default function MarketplaceLayout({
       }
             return true;
     }).sort((a, b) => {
-      const rank = (x) => (x.promoTier === 'premium' || x.isPremium ? 2 : (x.promoTier === 'promoted' || x.isPromoted ? 1 : 0));
+      const rank = (x) => { if (x.adStatus && x.adStatus !== 'active') return 0; if (x.adExpiresAt && new Date(x.adExpiresAt) < new Date()) return 0; return (x.promoTier === 'premium' || x.isPremium ? 2 : (x.promoTier === 'promoted' || x.isPromoted ? 1 : 0)); };
       return rank(b) - rank(a);
     });
   }, [tabItems, selectedCategory, selectedSubCategory, selectedLocation, searchQuery]);
@@ -536,15 +547,27 @@ export default function MarketplaceLayout({
                         </span>
                       )}
 
-                      {(item.promoTier === 'premium' || item.isPremium) ? (
-                        <span className="absolute bottom-2 left-2 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-400 text-[#0B132B] shadow-md">
-                          Sponsored
-                        </span>
-                      ) : (item.promoTier === 'promoted' || item.isPromoted) ? (
-                        <span className="absolute bottom-2 left-2 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#FF5A00] text-white shadow-md">
-                          Ad
-                        </span>
-                      ) : null}
+                                            {(() => {
+                        const isAdLive =
+                          (!item.adStatus || item.adStatus === 'active') &&
+                          (!item.adExpiresAt || new Date(item.adExpiresAt) >= new Date());
+                        if (!isAdLive) return null;
+                        if (item.promoTier === 'premium' || item.isPremium) {
+                          return (
+                            <span className="absolute bottom-2 left-2 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-400 text-[#0B132B] shadow-md">
+                              Sponsored
+                            </span>
+                          );
+                        }
+                        if (item.promoTier === 'promoted' || item.isPromoted) {
+                          return (
+                            <span className="absolute bottom-2 left-2 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#FF5A00] text-white shadow-md">
+                              Ad
+                            </span>
+                          );
+                        }
+                        return null;
+                      })()}
                     </div>
 
                     {/* CARD DETAILS */}

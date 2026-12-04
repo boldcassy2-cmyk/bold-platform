@@ -38,8 +38,19 @@ export default function AuthScreen({ initialMode = 'signin', setCurrentPage, onL
     name: '',
     email: '',
     password: '',
-    role: 'solo' // Default role selection ('solo' or 'merchant')
+    role: 'solo', // Default role selection ('solo' or 'merchant')
+    phone: '',
+    whatsapp: '',
+    businessName: '',
+    storeAddress: ''
   });
+  const [kycFile, setKycFile] = useState(null);
+  const [isHumanChecked, setIsHumanChecked] = useState(false);
+  const [captchaChallenge] = useState(() => ({
+    a: Math.floor(Math.random() * 6) + 2,
+    b: Math.floor(Math.random() * 6) + 2
+  }));
+  const [captchaAnswer, setCaptchaAnswer] = useState('');
 
   // Auto-open Sign Up mode if user arrived via a ?ref= recruiter link
   useEffect(() => {
@@ -101,12 +112,47 @@ export default function AuthScreen({ initialMode = 'signin', setCurrentPage, onL
         }
       } else {
         // SIGNUP FLOW
+        if (!isHumanChecked || Number(captchaAnswer) !== (captchaChallenge.a + captchaChallenge.b)) {
+          setError('Please complete the "I am not a robot" verification before creating an account.');
+          setLoading(false);
+          return;
+        }
+
+        if (formData.role === 'solo' && (!formData.phone.trim() || !formData.whatsapp.trim())) {
+          setError('Solo sellers must provide both a Phone Number and a WhatsApp Number.');
+          setLoading(false);
+          return;
+        }
+
+        if (formData.role === 'merchant' && (!formData.businessName.trim() || !formData.storeAddress.trim() || !kycFile)) {
+          setError('Merchants must enter Business Name, Store Address, and upload a Verification Document (ID or CAC).');
+          setLoading(false);
+          return;
+        }
+
+        // Upload Merchant KYC document to Cloudinary before creating account
+        let kycDocumentUrl = '';
+        if (formData.role === 'merchant' && kycFile) {
+          const uploadData = new FormData();
+          uploadData.append('file', kycFile);
+          uploadData.append('upload_preset', 'Bold_ng_page');
+          const res = await fetch('https://api.cloudinary.com/v1_1/rylkihnc/auto/upload', {
+            method: 'POST',
+            body: uploadData
+          });
+          const data = await res.json();
+          if (!data.secure_url) {
+            throw new Error('Failed to upload verification document. Please try again.');
+          }
+          kycDocumentUrl = data.secure_url;
+        }
+
         const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
         const newUid = userCredential.user.uid;
 
         // Update their display name
         await updateProfile(userCredential.user, {
-          displayName: formData.name
+          displayName: (formData.role === 'merchant' && formData.businessName.trim()) ? formData.businessName.trim() : formData.name.trim()
         });
 
         // Capture valid affiliate / seller recruiter UID (blocks self-referrals)
@@ -117,19 +163,35 @@ export default function AuthScreen({ initialMode = 'signin', setCurrentPage, onL
           uid: newUid,
           email: formData.email,
           name: formData.name,
-          displayName: formData.name,
+          displayName: (formData.role === 'merchant' && formData.businessName.trim()) ? formData.businessName.trim() : formData.name.trim(),
           role: 'solo',
-          requestedRole: formData.role, // 'solo' or 'merchant' (CEO approves merchant KYC)
+          requestedRole: formData.role,
+          phone: formData.phone.trim(),
+          whatsapp: formData.whatsapp.trim(),
+          businessName: formData.role === 'merchant' ? formData.businessName.trim() : '',
+          storeAddress: formData.role === 'merchant' ? formData.storeAddress.trim() : '',
+          kycStatus: formData.role === 'merchant' ? 'pending' : 'not_required',
           status: 'Active',
           referredBy: referredBy || null,
           createdAt: serverTimestamp()
         });
 
+        // Save private Merchant KYC document for CEO review
+        if (formData.role === 'merchant' && kycDocumentUrl) {
+          await setDoc(doc(db, 'users', newUid, 'private', 'kyc'), {
+            businessName: formData.businessName.trim(),
+            storeAddress: formData.storeAddress.trim(),
+            documentUrl: kycDocumentUrl,
+            status: 'pending',
+            submittedAt: serverTimestamp()
+          });
+        }
+
         if (onLoginSuccess) {
           onLoginSuccess({
             uid: newUid,
             email: userCredential.user.email,
-            displayName: formData.name,
+            displayName: (formData.role === 'merchant' && formData.businessName.trim()) ? formData.businessName.trim() : formData.name.trim(),
             role: 'solo'
           });
         }
@@ -140,6 +202,7 @@ export default function AuthScreen({ initialMode = 'signin', setCurrentPage, onL
       if (err.code === 'auth/invalid-credential') errorMessage = 'Incorrect email or password.';
       if (err.code === 'auth/email-already-in-use') errorMessage = 'This email is already registered.';
       if (err.code === 'auth/weak-password') errorMessage = 'Password must be at least 6 characters.';
+      if (err.code === 'auth/too-many-requests') errorMessage = 'Too many attempts. Please wait a few minutes or tap Forgot? to reset your password.';
       setError(errorMessage);
     } finally {
       setLoading(false);
@@ -296,6 +359,107 @@ export default function AuthScreen({ initialMode = 'signin', setCurrentPage, onL
                 </button>
               </div>
             </div>
+
+                        {/* Solo Seller Contact Fields */}
+            {!isLogin && formData.role === 'solo' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 mb-1 uppercase tracking-wider">Phone Number</label>
+                  <input
+                    type="tel"
+                    name="phone"
+                    required
+                    placeholder="e.g. 08012345678"
+                    value={formData.phone}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 bg-white text-slate-900 font-medium rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#FF5A00] outline-none placeholder-slate-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 mb-1 uppercase tracking-wider">WhatsApp Number</label>
+                  <input
+                    type="tel"
+                    name="whatsapp"
+                    required
+                    placeholder="e.g. 08012345678"
+                    value={formData.whatsapp}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 bg-white text-slate-900 font-medium rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#FF5A00] outline-none placeholder-slate-400"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Merchant Verification Fields */}
+            {!isLogin && formData.role === 'merchant' && (
+              <div className="space-y-3 p-4 rounded-xl bg-slate-900/60 border border-[#FF5A00]/30">
+                <p className="text-xs font-bold text-[#FF5A00] uppercase tracking-wider">Merchant Verification Details</p>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 mb-1 uppercase tracking-wider">Registered Business Name</label>
+                  <input
+                    type="text"
+                    name="businessName"
+                    required
+                    placeholder="e.g. Bold Tech Ventures"
+                    value={formData.businessName}
+                    onChange={handleChange}
+                    className="w-full px-4 py-2.5 bg-white text-slate-900 font-medium rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#FF5A00] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 mb-1 uppercase tracking-wider">Store / Business Address</label>
+                  <input
+                    type="text"
+                    name="storeAddress"
+                    required
+                    placeholder="e.g. Shop 14, Computer Village, Ikeja, Lagos"
+                    value={formData.storeAddress}
+                    onChange={handleChange}
+                    className="w-full px-4 py-2.5 bg-white text-slate-900 font-medium rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#FF5A00] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 mb-1 uppercase tracking-wider">Upload Valid ID or CAC Certificate</label>
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    required
+                    onChange={(e) => setKycFile(e.target.files?.[0] || null)}
+                    className="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#FF5A00] file:text-white hover:file:bg-orange-600 cursor-pointer"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Human / Not a Robot Verification */}
+            {!isLogin && (
+              <div className="p-4 rounded-xl bg-slate-900/70 border border-slate-700 space-y-3">
+                <label className="flex items-center gap-3 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={isHumanChecked}
+                    onChange={(e) => setIsHumanChecked(e.target.checked)}
+                    className="w-5 h-5 accent-[#FF5A00] rounded cursor-pointer"
+                  />
+                  <span className="text-sm font-bold text-white">I'm not a robot</span>
+                </label>
+                {isHumanChecked && (
+                  <div className="flex items-center gap-3 pt-1">
+                    <span className="text-xs font-bold text-slate-300">
+                      Quick Check: What is {captchaChallenge.a} + {captchaChallenge.b}?
+                    </span>
+                    <input
+                      type="number"
+                      required
+                      placeholder="Answer"
+                      value={captchaAnswer}
+                      onChange={(e) => setCaptchaAnswer(e.target.value)}
+                      className="w-24 px-3 py-1.5 bg-white text-slate-900 font-bold text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#FF5A00] outline-none"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
 
             <button
               type="submit"

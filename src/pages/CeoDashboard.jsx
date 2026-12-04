@@ -626,6 +626,63 @@ export default function CeoDashboard({
         )}
 
         {/* TAB 5: PLATFORM INVENTORY */}
+        {activeTab === 'ads' && (
+          <div className="space-y-4">
+            <h2 className="text-lg font-black text-white uppercase tracking-wider">Sponsored & Ad Review Queue</h2>
+            {adCampaigns.length === 0 ? (
+              <div className="bg-[#111C3A] border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-sm">
+                No ad campaigns submitted yet.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {adCampaigns.map((item) => (
+                  <div key={item.id} className="bg-[#111C3A] border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <div className="flex justify-between items-start gap-2">
+                      <div>
+                        <div className="text-sm font-black text-white">{item.title}</div>
+                        <div className="text-xs text-slate-400">
+                          {item.sellerName || item.businessName || 'Seller'} • {item.adTargetLocation || 'All Nigeria'}
+                        </div>
+                      </div>
+                      <span className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full ${
+                        item.adStatus === 'pending' ? 'bg-amber-500/20 text-amber-300' :
+                        item.adStatus === 'active' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'
+                      }`}>
+                        {item.adStatus}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-xs bg-[#0B132B] p-3 rounded-xl border border-slate-800">
+                      <div><span className="text-slate-400">Plan:</span> <strong className="text-white uppercase">{item.adType || 'ad'}</strong></div>
+                      <div><span className="text-slate-400">Duration:</span> <strong className="text-white">{item.adDurationDays || 7} Days</strong></div>
+                      <div><span className="text-slate-400">Amount:</span> <strong className="text-[#FF5A00]">₦{Number(item.adAmountNaira || 0).toLocaleString()}</strong></div>
+                      <div><span className="text-slate-400">Ref:</span> <strong className="text-white">{item.adPaymentRef || 'N/A'}</strong></div>
+                      <div className="col-span-2"><span className="text-slate-400">Sender:</span> <strong className="text-white">{item.adSenderName || 'N/A'}</strong></div>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleApproveAd(item)}
+                        className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-black py-2.5 rounded-xl text-xs uppercase tracking-wider cursor-pointer"
+                      >
+                        Approve & Go Live
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRejectAd(item)}
+                        className="flex-1 bg-red-600/20 hover:bg-red-600/30 text-red-400 border border-red-500/30 font-black py-2.5 rounded-xl text-xs uppercase tracking-wider cursor-pointer"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {activeTab === 'inventory' && (
           <div className="bg-[#0D152D] border border-white/[0.05] rounded-[2rem] p-6 sm:p-8 shadow-2xl space-y-4">
             <h2 className="text-xl font-black flex items-center gap-2">

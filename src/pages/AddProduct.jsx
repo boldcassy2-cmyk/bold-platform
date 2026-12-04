@@ -18,50 +18,127 @@ import {
 
 // --- 1. AMAZON-STANDARD MERCHANT CATEGORIES (Escrow Retail) ---
 const MERCHANT_CATEGORY_MAP = {
-  "Electronics & Computing": ["Smartphones & Tablets", "Laptops & Desktops", "Televisions & Home Theater", "Audio, Headphones & Speakers", "Cameras & Photography", "Gaming Consoles & Accessories", "Smartwatches & Wearables"],
-  "Fashion & Apparel": ["Men's Clothing", "Women's Clothing", "Footwear & Sneakers", "Watches, Bags & Luggage", "Jewelry & Accessories", "Kids & Baby Fashion"],
-  "Home, Kitchen & Appliances": ["Large Appliances (Fridges, ACs, Washers)", "Small Kitchen Appliances", "Furniture & Home Decor", "Bedding & Bath", "Power, Generators & Solar Systems", "Lighting & Smart Home"],
-  "Health, Beauty & Personal Care": ["Skincare & Cosmetics", "Fragrances & Perfumes", "Hair Care & Styling Tools", "Vitamins, Supplements & Wellness", "Personal Grooming Devices"],
-  "Supermarket & Groceries": ["Beverages & Drinks", "Packaged & Canned Foods", "Household Cleaning Supplies", "Cooking Oils, Grains & Spices", "Snacks & Confectionery"],
-  "Phones & Computing Accessories": ["Chargers, Cables & Power Banks", "Phone Cases & Screen Protectors", "Storage Drives & Memory Cards", "Printers, Scanners & Ink", "Networking & Routers"],
-  "Office, School & Books": ["Office Furniture & Supplies", "Stationery & Writing Materials", "Physical Books & Textbooks", "Business & POS Equipment"],
+  "Computers": ["Laptops", "Desktops", "Monitors", "Printers & Scanners", "Storage Drives & Memory", "Networking & Routers", "Computer Accessories"],
+  "Phones & Tablets": ["Smartphones", "Tablets", "Smartwatches", "Chargers, Cables & Power Banks", "Phone Cases & Screen Protectors", "Phone Accessories"],
+  "Electronics": ["Televisions", "Audio, Headphones & Speakers", "Gaming Consoles & Games", "Cameras & Photography", "Home Theater Systems"],
+  "Fashion & Apparel": ["Men's Clothing", "Women's Clothing", "Footwear & Sneakers", "Bags & Luggage", "Watches & Jewelry", "Kids & Baby Fashion"],
+  "Home, Kitchen & Appliances": ["Fridges & Freezers", "Air Conditioners", "Washing Machines", "Small Kitchen Appliances", "Furniture & Home Decor", "Generators & Solar Systems", "Bedding & Bath"],
+  "Health, Beauty & Personal Care": ["Skincare & Cosmetics", "Fragrances & Perfumes", "Hair Care & Styling Tools", "Vitamins & Supplements", "Personal Grooming Devices"],
+  "Supermarket & Groceries": ["Beverages & Drinks", "Packaged & Canned Foods", "Cooking Oils, Grains & Spices", "Household Cleaning Supplies", "Snacks & Confectionery"],
+  "Office, School & Books": ["Office Furniture", "Stationery & Supplies", "Books & Textbooks", "Business & POS Equipment"],
   "Sports, Fitness & Outdoors": ["Gym & Exercise Equipment", "Sportswear & Footwear", "Bicycles & Scooters", "Camping & Outdoor Gear"],
   "Baby, Kids & Toys": ["Diapers & Baby Care", "Strollers, Cribs & Car Seats", "Educational Toys & Games", "Baby Feeding & Formula"],
-  "Automotive & Industrial": ["Car Electronics & Dashcams", "Tires, Batteries & Engine Oils", "Genuine Spare Parts", "Power Tools & Hardware"]
+  "Automotive & Industrial": ["Car Electronics & Dashcams", "Tires & Batteries", "Engine Oils & Fluids", "Genuine Spare Parts", "Power Tools & Hardware"]
 };
 
 // --- 2. ALL-INCLUSIVE SOLO SELLER, HANDWORK & SERVICES CATEGORIES (Direct WhatsApp) ---
 const SOLO_CATEGORY_MAP = {
-  "Artisans, Handwork & Construction": ["Electricians & House Wiring", "Plumbers & Borehole Technicians", "Painters, Screeding & POP Installers", "Iron Benders, Welders & Fabricators", "Bricklayers, Masons & Tilers", "Carpenters & Furniture Makers", "Aluminum, Glass & Roofing Installers", "AC, Fridge & Appliance Repairers", "Generator Mechanics", "Solar & Inverter Installers"],
-  "Auto Services & Roadside Repairs": ["Vulcanizers & Tire Services", "Auto Mechanics (Engine & Gear)", "Auto Electricians (Rewirers)", "Panel Beaters & Auto Painters", "Car Wash & Auto Detailing", "Towing & Roadside Recovery"],
-  "Fashion, Tailoring & Thrift (Okirika)": ["Tailors & Bespoke Fashion Designers", "Shoemakers, Cobblers & Leatherworks", "Okirika / Thrift & Fairly Used Clothing", "Men's & Women's Ready-to-Wear", "Fabrics, Ankara, Lace & Aso-Oke", "Bags, Footwear & Wristwatches", "Bead Makers & Jewelry"],
-  "Beauty, Grooming & Personal Care": ["Barbing Salons", "Hairdressers, Braiding & Wig Makers", "Makeup Artists (MUA)", "Nail & Lash Technicians", "Skincare, Cosmetics & Perfumes", "Spa, Massage & Wellness"],
-  "Education, Schools & Digital Learning": ["Crèche, Kindergarten & Nursery Schools", "Primary Schools", "Secondary Schools", "Universities, Polytechnics & Colleges", "Exam Coaching (WAEC, JAMB, NECO, IELTS)", "Home Tutors & Private Lesson Teachers", "Vocational & Skill Acquisition Centers", "Online Tutorials & Video Courses", "E-Books, PDFs & Study Guides"],
-  "Food, Catering & Agriculture": ["Local Food Vendors & Bukas", "Event Caterers & Outdoor Cooking", "Bakers, Cakes, Pastries & Small Chops", "Raw Foodstuffs & Bulk Groceries", "Meat, Fish & Frozen Foods", "Poultry, Livestock & Farm Produce", "Palm Oil, Honey & Natural Spices"],
-  "Electronics, Phones & Repairs": ["Mobile Phones & Accessories", "Laptops, Desktops & Printers", "Phone & Laptop Repair Technicians", "TVs, Audio & Home Theater", "Video Games & Consoles", "Smartwatches & Gadgets"],
-  "Home, Cleaning & Domestic Services": ["Home & Office Furniture", "Kitchen Appliances & Utensils", "Bedding, Curtains & Interior Decor", "Generators & Power Equipment", "Laundry, Dry Cleaning & Ironing", "Home & Office Cleaning Services", "Fumigation & Pest Control"],
-  "Vehicles & Automotive Sales": ["Cars (Brand New, Tokunbo & Nigerian Used)", "Motorcycles (Okada) & Tricycles (Keke)", "Buses, Trucks & Heavy Duty", "Auto Spare Parts, Batteries & Engine Oil"],
-  "Hotels, Resorts & Hospitality": ["Hotels & Resorts", "Guest Houses & Lodges", "Shortlets & Serviced Apartments", "Event Halls & Banquet Centers", "Lounges, Bars & Restaurants"],
-  "Health, Clinics & Pharmacy": ["Clinics & Hospitals", "Pharmacies & Medicine Stores", "Dental & Optical Clinics", "Labs, Diagnostics & Home Care"],
-  "Real Estate & Accommodation": ["Houses & Apartments for Rent", "Houses for Sale", "Shortlets & Serviced Apartments", "Land & Plots", "Shops, Offices & Warehouses", "Estate Agents & Property Managers"],
-  "Events, Media & Rentals": ["Photographers & Videographers", "DJs, MCs & Live Bands", "Event Planners & Decorators", "Canopy, Chair & Sound Rentals", "Printing Press, Banners & Branding"],
-  "Digital, Logistics & Professional Services": ["Web & App Development", "Graphic Design & Video Editing", "Social Media & Digital Marketing", "Freelance Writing, Typing & Business Centers", "Dispatch Riders, Logistics & Haulage", "Legal, Accounting & CAC Registration"]
+  "Computers": ["Laptops", "Desktops", "Monitors", "Printers & Scanners", "Computer Accessories", "Laptop Repair Technicians"],
+  "Phones & Tablets": ["Smartphones", "Tablets", "Smartwatches", "Phone Accessories", "Phone Repair Technicians"],
+  "Electronics": ["Televisions", "Audio & Speakers", "Video Games & Consoles", "Cameras", "Smart Gadgets"],
+  "Vehicles & Automotive": ["Cars (Brand New, Tokunbo & Nigerian Used)", "Motorcycles (Okada)", "Tricycles (Keke)", "Buses & Trucks", "Auto Spare Parts & Batteries"],
+  "Real Estate & Property": ["Houses for Rent", "Apartments & Flats for Rent", "Houses for Sale", "Shortlets & Serviced Apartments", "Land & Plots", "Shops, Offices & Warehouses"],
+  "Fashion, Tailoring & Thrift": ["Men's Clothing", "Women's Clothing", "Footwear & Sneakers", "Bags & Wristwatches", "Okirika / Thrift Clothing", "Tailors & Bespoke Designers", "Fabrics, Ankara & Lace"],
+  "Home & Furniture": ["Sofas & Chairs", "Beds & Mattresses", "Kitchen Appliances & Utensils", "Generators & Inverters", "Curtains & Interior Decor"],
+  "Artisans, Handwork & Construction": ["Electricians & House Wiring", "Plumbers & Borehole Technicians", "Painters & POP Installers", "Welders & Fabricators", "Carpenters & Furniture Makers", "AC & Fridge Repairers", "Generator Mechanics", "Solar & Inverter Installers"],
+  "Auto Services & Repairs": ["Auto Mechanics", "Auto Electricians", "Vulcanizers & Tire Services", "Panel Beaters & Painters", "Car Wash & Detailing", "Towing & Roadside Recovery"],
+  "Beauty, Grooming & Personal Care": ["Skincare & Cosmetics", "Perfumes & Fragrances", "Wigs & Hair Extensions", "Barbing Salons", "Makeup Artists (MUA)", "Nail & Lash Technicians"],
+  "Food, Catering & Agriculture": ["Local Food Vendors", "Event Caterers", "Cakes, Pastries & Small Chops", "Raw Foodstuffs & Groceries", "Poultry, Livestock & Farm Produce"],
+  "Education & Learning": ["Creche & Nursery Schools", "Primary & Secondary Schools", "Exam Coaching (WAEC, JAMB, IELTS)", "Home Tutors", "Online Courses & E-Books"],
+  "Hotels & Hospitality": ["Hotels & Resorts", "Guest Houses & Lodges", "Event Halls & Banquet Centers", "Lounges & Restaurants"],
+  "Health & Pharmacy": ["Pharmacies & Medicine Stores", "Clinics & Hospitals", "Dental & Optical Clinics", "Labs & Diagnostics"],
+  "Events, Media & Services": ["Photographers & Videographers", "DJs, MCs & Live Bands", "Event Planners & Rentals", "Web & App Development", "Graphic Design & Printing", "Dispatch Riders & Logistics", "Legal, Accounting & CAC Registration"]
 };
 
 const CEO_EMAILS = ['boldcassy2@gmail.com'];
 const CLOUDINARY_CLOUD_NAME = 'rylkihnc';
 const CLOUDINARY_UPLOAD_PRESET = 'Bold_ng_page';
 
-const INITIAL_SPECS = {
-  brand: '',
-  model: '',
-  ram: '',
-  storage: '',
-  processor: '',
-  battery: '',
-  color: '',
-  screenSize: '',
-  warranty: ''
+const INITIAL_SPECS = {};
+
+const getSpecFieldsForCategory = (cat) => {
+  const c = (cat || '').toLowerCase();
+
+  if (c.includes('computer') || c.includes('phone') || c.includes('electronic')) {
+    return [
+      { key: 'brand', placeholder: 'Brand / Make (e.g. Apple, HP, Samsung)' },
+      { key: 'model', placeholder: 'Model / Edition (e.g. EliteBook 840, iPhone 15)' },
+      { key: 'ram', placeholder: 'RAM (e.g. 8GB, 16GB)' },
+      { key: 'storage', placeholder: 'Storage (e.g. 256GB, 512GB SSD)' },
+      { key: 'processor', placeholder: 'Processor / Chip (e.g. Core i7, Apple M1)' },
+      { key: 'battery', placeholder: 'Battery (e.g. 5000mAh, 92% health)' },
+      { key: 'screenSize', placeholder: 'Screen Size (e.g. 14 inch, 6.7 inch)' },
+      { key: 'color', placeholder: 'Color (e.g. Silver, Midnight Blue)' },
+      { key: 'warranty', placeholder: 'Warranty / Accessories (e.g. 6 months + charger)' }
+    ];
+  }
+
+  if (c.includes('vehicle') || c.includes('automotive')) {
+    return [
+      { key: 'brand', placeholder: 'Make / Brand (e.g. Toyota, Honda, Lexus)' },
+      { key: 'model', placeholder: 'Model (e.g. Camry, Accord, RX 350)' },
+      { key: 'year', placeholder: 'Year of Manufacture (e.g. 2018)' },
+      { key: 'transmission', placeholder: 'Transmission (e.g. Automatic, Manual)' },
+      { key: 'mileage', placeholder: 'Mileage (e.g. 65,000 km)' },
+      { key: 'fuelType', placeholder: 'Fuel Type (e.g. Petrol, Hybrid, Diesel)' },
+      { key: 'color', placeholder: 'Exterior / Interior Color (e.g. Black / Leather)' },
+      { key: 'registration', placeholder: 'Customs Duty / Registration (e.g. Full Duty Paid)' }
+    ];
+  }
+
+  if (c.includes('real estate') || c.includes('property')) {
+    return [
+      { key: 'propertyType', placeholder: 'Property Type (e.g. 3-Bedroom Flat, Duplex, Land)' },
+      { key: 'bedrooms', placeholder: 'Bedrooms (e.g. 3 Bedrooms)' },
+      { key: 'bathrooms', placeholder: 'Bathrooms / Toilets (e.g. 4 Baths)' },
+      { key: 'size', placeholder: 'Size / Plot Area (e.g. 600 sqm, Full Plot)' },
+      { key: 'furnishing', placeholder: 'Furnishing (e.g. Furnished, Unfurnished, Serviced)' },
+      { key: 'facilities', placeholder: 'Facilities (e.g. 24/7 Power, Security, Parking)' },
+      { key: 'titleDoc', placeholder: 'Title / Fees (e.g. C of O, Agency & Caution Fee)' }
+    ];
+  }
+
+  if (c.includes('fashion') || c.includes('tailoring') || c.includes('thrift')) {
+    return [
+      { key: 'brand', placeholder: 'Brand / Designer (e.g. Nike, Zara, Bespoke)' },
+      { key: 'size', placeholder: 'Size (e.g. L, XL, EU 43, UK 10)' },
+      { key: 'material', placeholder: 'Material / Fabric (e.g. 100% Cotton, Leather, Lace)' },
+      { key: 'gender', placeholder: 'Gender (e.g. Men, Women, Unisex, Kids)' },
+      { key: 'color', placeholder: 'Color (e.g. Black, Navy Blue, Ankara Print)' },
+      { key: 'style', placeholder: 'Style / Fit (e.g. Slim Fit, Casual, Formal)' }
+    ];
+  }
+
+  if (c.includes('sport') || c.includes('fitness') || c.includes('home') || c.includes('appliance') || c.includes('baby') || c.includes('office')) {
+    return [
+      { key: 'brand', placeholder: 'Brand / Make (e.g. LG, Thermocool, Adidas)' },
+      { key: 'model', placeholder: 'Model / Type (e.g. 2HP Inverter, Adjustable Bench)' },
+      { key: 'dimensions', placeholder: 'Dimensions / Weight (e.g. 20kg, 6x6 ft)' },
+      { key: 'material', placeholder: 'Material (e.g. Steel, Solid Wood, ABS Plastic)' },
+      { key: 'power', placeholder: 'Power / Capacity (e.g. 1500W, 300 Liters - if applicable)' },
+      { key: 'color', placeholder: 'Color (e.g. Silver, Black, Grey)' },
+      { key: 'warranty', placeholder: 'Warranty / Included Items (e.g. 1-Year Warranty)' }
+    ];
+  }
+
+  if (c.includes('food') || c.includes('supermarket') || c.includes('beauty') || c.includes('health') || c.includes('pharmacy')) {
+    return [
+      { key: 'brand', placeholder: 'Brand / Producer (e.g. Nivea, Mama Gold, Homemade)' },
+      { key: 'weightVolume', placeholder: 'Weight / Volume (e.g. 500ml, 5kg, 12-Pack)' },
+      { key: 'expiry', placeholder: 'Expiry / Freshness (e.g. Fresh Daily, Exp 12/2027)' },
+      { key: 'ingredients', placeholder: 'Key Ingredients / Flavor (e.g. Shea Butter, Spicy)' },
+      { key: 'packaging', placeholder: 'Packaging / Delivery (e.g. Sealed Bottle, Same-day delivery)' }
+    ];
+  }
+
+  // Default for Artisans, Auto Services, Education, Hotels, Events & Digital Services
+  return [
+    { key: 'experience', placeholder: 'Experience (e.g. 5+ Years in Business)' },
+    { key: 'coverageArea', placeholder: 'Service Coverage Area (e.g. Lagos Mainland & Island)' },
+    { key: 'availability', placeholder: 'Availability / Hours (e.g. Mon-Sat, 8am - 6pm)' },
+    { key: 'pricingBasis', placeholder: 'Pricing Basis (e.g. Per Hour, Per Project, Per Night)' },
+    { key: 'credentials', placeholder: 'Certification / Portfolio (e.g. COREN Certified, Free Quote)' }
+  ];
 };
 
 export default function AddProduct({ currentUser }) {
@@ -155,6 +232,7 @@ export default function AddProduct({ currentUser }) {
     const selectedCategory = e.target.value;
     setCategory(selectedCategory);
     setSubCategory(activeCategoryMap[selectedCategory][0]);
+    setSpecs(INITIAL_SPECS);
   };
 
   const handleSpecChange = (field, value) => {
@@ -548,78 +626,25 @@ export default function AddProduct({ currentUser }) {
 
           {/* Structured Product Specifications */}
           <div className="p-5 bg-[#0B132B] border border-slate-700 rounded-2xl space-y-4">
-            <div>
+                        <div>
               <h2 className="text-xs font-black text-white uppercase tracking-wider">
                 Key Product Specifications (Optional Buyer Info)
               </h2>
               <p className="text-xs text-slate-400 mt-1">
-                Add Brand, RAM, Storage, Battery, Color, or Warranty so buyers can inspect specs instantly.
+                Tailored buyer details for <span className="text-[#FF5A00] font-bold">{category}</span> so customers can inspect key info before closing a deal.
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <input
-                type="text"
-                value={specs.brand}
-                onChange={(e) => handleSpecChange('brand', e.target.value)}
-                placeholder="Brand / Make (e.g. Apple, HP, Nike)"
-                className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
-              />
-              <input
-                type="text"
-                value={specs.model}
-                onChange={(e) => handleSpecChange('model', e.target.value)}
-                placeholder="Model / Edition (e.g. EliteBook 840)"
-                className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
-              />
-              <input
-                type="text"
-                value={specs.ram}
-                onChange={(e) => handleSpecChange('ram', e.target.value)}
-                placeholder="RAM (e.g. 8GB, 16GB)"
-                className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
-              />
-              <input
-                type="text"
-                value={specs.storage}
-                onChange={(e) => handleSpecChange('storage', e.target.value)}
-                placeholder="Storage (e.g. 256GB, 512GB SSD)"
-                className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
-              />
-              <input
-                type="text"
-                value={specs.battery}
-                onChange={(e) => handleSpecChange('battery', e.target.value)}
-                placeholder="Battery (e.g. 5000mAh, 92% health)"
-                className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
-              />
-              <input
-                type="text"
-                value={specs.color}
-                onChange={(e) => handleSpecChange('color', e.target.value)}
-                placeholder="Color (e.g. Midnight Blue, Silver)"
-                className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
-              />
-              <input
-                type="text"
-                value={specs.processor}
-                onChange={(e) => handleSpecChange('processor', e.target.value)}
-                placeholder="Processor (e.g. Core i7, Apple M1)"
-                className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
-              />
-              <input
-                type="text"
-                value={specs.screenSize}
-                onChange={(e) => handleSpecChange('screenSize', e.target.value)}
-                placeholder="Screen / Size (e.g. 14 inch, Size 43)"
-                className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
-              />
-              <input
-                type="text"
-                value={specs.warranty}
-                onChange={(e) => handleSpecChange('warranty', e.target.value)}
-                placeholder="Warranty / Accessories (e.g. 6 months + charger)"
-                className="w-full sm:col-span-2 bg-[#16223F] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
-              />
+              {getSpecFieldsForCategory(category).map((field) => (
+                <input
+                  key={field.key}
+                  type="text"
+                  value={specs[field.key] || ''}
+                  onChange={(e) => handleSpecChange(field.key, e.target.value)}
+                  placeholder={field.placeholder}
+                  className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
+                />
+              ))}
             </div>
           </div>
 
