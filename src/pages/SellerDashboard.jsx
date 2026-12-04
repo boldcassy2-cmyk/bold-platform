@@ -134,6 +134,24 @@ export default function SellerDashboard() {
     }
   };
 
+  const handlePromoTier = async (item, targetTier) => {
+    const nextTier = item.promoTier === targetTier ? 'none' : targetTier;
+    const updates = {
+      promoTier: nextTier,
+      isPromoted: nextTier === 'promoted' || nextTier === 'premium',
+      isPremium: nextTier === 'premium'
+    };
+    try {
+      await updateDoc(doc(db, 'products', item.id), updates);
+      setListings(prev =>
+        prev.map(l => (l.id === item.id ? { ...l, ...updates } : l))
+      );
+    } catch (error) {
+      console.error("Error updating promo status:", error);
+      alert("Failed to update promotion status. Please try again.");
+    }
+  };
+
   const handleDelete = async (id) => {
     if (!window.confirm("Are you sure you want to delete this listing?")) return;
     try {
@@ -276,9 +294,33 @@ export default function SellerDashboard() {
                         onClick={() => handleDelete(item.id)}
                         className="flex-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 font-bold py-2.5 rounded-xl text-xs transition-colors border border-red-500/20 flex items-center justify-center gap-1.5 cursor-pointer"
                       >
-                        <Trash2 size={14} /> Delete
-                      </button>
-                    </div>
+                                              <Trash2 size={14} /> Delete
+                    </button>
+                  </div>
+                  <div className="flex gap-2 mt-2">
+                    <button
+                      type="button"
+                      onClick={() => handlePromoTier(item, 'promoted')}
+                      className={`flex-1 font-bold py-2 rounded-xl text-[11px] uppercase tracking-wider transition-colors border cursor-pointer ${
+                        item.promoTier === 'promoted'
+                          ? 'bg-[#FF5A00] text-white border-[#FF5A00]'
+                          : 'bg-[#FF5A00]/10 hover:bg-[#FF5A00]/20 text-[#FF5A00] border-[#FF5A00]/30'
+                      }`}
+                    >
+                      {item.promoTier === 'promoted' ? '★ Promoted' : 'Promote'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handlePromoTier(item, 'premium')}
+                      className={`flex-1 font-bold py-2 rounded-xl text-[11px] uppercase tracking-wider transition-colors border cursor-pointer ${
+                        item.promoTier === 'premium'
+                          ? 'bg-amber-500 text-[#0B132B] border-amber-400'
+                          : 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border-amber-500/30'
+                      }`}
+                    >
+                      {item.promoTier === 'premium' ? '👑 Premium' : 'Go Premium'}
+                    </button>
+                  </div>
                   </div>
                 ))}
               </div>
