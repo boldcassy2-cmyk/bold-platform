@@ -12,7 +12,113 @@ export default function SellerDashboard() {
   const [currentUser, setCurrentUser] = useState(auth.currentUser);
 
   // Edit Listing Modal State
+  // Edit Listing Modal State
   const [editingItem, setEditingItem] = useState(null);
+
+  // Sponsored Ad Campaign Modal State
+  const AD_PRICING = {
+    ad: { 3: 1500, 7: 3000, 14: 5500, 30: 10000 },
+    sponsored: { 3: 3000, 7: 6000, 14: 11000, 30: 20000 }
+  };
+  const [adModalItem, setAdModalItem] = useState(null);
+  const [submittingAd, setSubmittingAd] = useState(false);
+  const [adForm, setAdForm] = useState({
+    adType: 'ad',
+    durationDays: 7,
+    targetLocation: 'All Nigeria',
+    senderName: '',
+    paymentRef: ''
+  });
+
+  const openAdModal = (item, defaultType = 'ad') => {
+    setAdModalItem(item);
+    setAdForm({
+      adType: defaultType,
+      durationDays: 7,
+      targetLocation: item.location || 'All Nigeria',
+      senderName: '',
+      paymentRef: ''
+    });
+  };
+
+  const handlePaystackAdPayment = () => {
+    if (!adModalItem) return;
+    const publicKey = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY;
+    if (!publicKey) {
+      alert('Paystack is not configured yet. Please use the Moniepoint Bank Transfer option below.');
+      return;
+    }
+    if (typeof window.PaystackPop !== 'function') {
+      alert('Paystack checkout script is still loading. Please try again in a second.');
+      return;
+    }
+
+    const amountNaira = AD_PRICING[adForm.adType][adForm.durationDays] || 3000;
+    const popup = new window.PaystackPop();
+
+    popup.newTransaction({
+      key: publicKey,
+      email: currentUser?.email || 'seller@thebold.com.ng',
+      amount: amountNaira * 100, // Paystack expects kobo
+      currency: 'NGN',
+      metadata: {
+        productId: adModalItem.id,
+        adType: adForm.adType,
+        durationDays: Number(adForm.durationDays),
+        targetLocation: adForm.targetLocation,
+        sellerUid: currentUser?.uid || ''
+      },
+      onSuccess: (transaction) => {
+        setAdModalItem(null);
+        alert(`Payment successful (Ref: ${transaction.reference})! Our Bold.ng bot is activating your ad now—refresh in a few seconds to see it live.`);
+      },
+      onCancel: () => {
+        // Seller closed popup without paying
+      }
+    });
+  };
+
+  const handleSubmitAdCampaign = async (e, ceoInstant = false) => {
+    if (e) e.preventDefault();
+    if (!adModalItem) return;
+    if (!ceoInstant && (!adForm.senderName.trim() || !adForm.paymentRef.trim())) {
+      alert('Please enter your Bank Sender Name and Transfer Reference so we can verify payment.');
+      return;
+    }
+
+    setSubmittingAd(true);
+    try {
+      const amountNaira = AD_PRICING[adForm.adType][adForm.durationDays] || 3000;
+      const now = new Date();
+      const expires = new Date(now.getTime() + Number(adForm.durationDays) * 24 * 60 * 60 * 1000);
+
+      const updates = {
+        adType: adForm.adType,
+        adDurationDays: Number(adForm.durationDays),
+        adTargetLocation: adForm.targetLocation,
+        adAmountNaira: amountNaira,
+        adSenderName: ceoInstant ? 'CEO Direct Activation' : adForm.senderName.trim(),
+        adPaymentRef: ceoInstant ? 'CEO-BYPASS' : adForm.paymentRef.trim(),
+        adRequestedAt: now.toISOString(),
+        adRejectionReason: '',
+        adStatus: ceoInstant ? 'active' : 'pending',
+        promoTier: ceoInstant ? (adForm.adType === 'sponsored' ? 'premium' : 'promoted') : 'none',
+        isPromoted: ceoInstant,
+        isPremium: ceoInstant && adForm.adType === 'sponsored',
+        adExpiresAt: ceoInstant ? expires.toISOString() : null
+      };
+
+      await updateDoc(doc(db, 'products', adModalItem.id), updates);
+      setListings(prev => prev.map(l => (l.id === adModalItem.id ? { ...l, ...updates } : l)));
+      setAdModalItem(null);
+      alert(ceoInstant ? 'Ad activated immediately!' : 'Ad campaign submitted! Your listing will go live once payment is verified.');
+    } catch (error) {
+      console.error('Error submitting ad campaign:', error);
+      alert('Failed to submit ad campaign. Please try again.');
+    } finally {
+      setSubmittingAd(false);
+    }
+  };
   const [editForm, setEditForm] = useState({
     title: '',
     price: '',
@@ -94,12 +200,91 @@ export default function SellerDashboard() {
     fetchSellerData();
   }, [currentUser]);
 
+  const EDIT_CATEGORIES = {
+    'Computers': ['Laptops', 'Desktops', 'Monitors', 'Computer Accessories', 'Printers & Scanners'],
+    'Phones & Tablets': ['Smartphones', 'Tablets', 'Smartwatches', 'Phone Accessories'],
+    'Electronics': ['TVs & Displays', 'Audio & Speakers', 'Cameras', 'Gaming Consoles', 'Solar & Inverters'],
+    'Vehicles': ['Cars', 'SUVs & Trucks', 'Motorcycles', 'Vehicle Parts'],
+    'Real Estate': ['Apartments & Flats', 'Houses', 'Land & Plots', 'Commercial Property', 'Shortlet'],
+    'Fashion': ['Men Clothing', 'Women Clothing', 'Shoes', 'Bags & Watches', 'Jewelry'],
+    'Home & Furniture': ['Living Room', 'Bedroom', 'Kitchen Appliances', 'Office Furniture'],
+    'Health & Beauty': ['Skincare', 'Perfumes', 'Hair Care', 'Makeup'],
+    'Services & Jobs': ['Tech & IT', 'Repairs', 'Logistics', 'Professional Services'],
+    'Others': ['General']
+  };
+
+  const getEditSpecFields = (category) => {
+    switch (category) {
+      case 'Computers':
+        return [
+          { key: 'brand', label: 'Brand', placeholder: 'e.g. Dell, HP, Apple' },
+          { key: 'model', label: 'Model', placeholder: 'e.g. Latitude 7400' },
+          { key: 'processor', label: 'Processor', placeholder: 'e.g. Core i7 8th Gen' },
+          { key: 'ram', label: 'RAM', placeholder: 'e.g. 16GB' },
+          { key: 'storage', label: 'Storage', placeholder: 'e.g. 256GB SSD' },
+          { key: 'screenSize', label: 'Screen Size', placeholder: 'e.g. 14 inch Touchscreen' }
+        ];
+      case 'Phones & Tablets':
+        return [
+          { key: 'brand', label: 'Brand', placeholder: 'e.g. Apple, Samsung' },
+          { key: 'model', label: 'Model', placeholder: 'e.g. iPhone 14 Pro Max' },
+          { key: 'storage', label: 'Storage', placeholder: 'e.g. 256GB' },
+          { key: 'ram', label: 'RAM', placeholder: 'e.g. 8GB' },
+          { key: 'battery', label: 'Battery Health / mAh', placeholder: 'e.g. 92% / 5000mAh' },
+          { key: 'color', label: 'Color', placeholder: 'e.g. Space Black' }
+        ];
+      case 'Vehicles':
+        return [
+          { key: 'brand', label: 'Make', placeholder: 'e.g. Toyota, Mercedes' },
+          { key: 'model', label: 'Model', placeholder: 'e.g. Camry, GLE 350' },
+          { key: 'year', label: 'Year', placeholder: 'e.g. 2018' },
+          { key: 'mileage', label: 'Mileage', placeholder: 'e.g. 45,000 km' },
+          { key: 'transmission', label: 'Transmission', placeholder: 'e.g. Automatic' },
+          { key: 'fuelType', label: 'Fuel Type', placeholder: 'e.g. Petrol / Hybrid' }
+        ];
+      case 'Real Estate':
+        return [
+          { key: 'propertyType', label: 'Property Type', placeholder: 'e.g. 3 Bedroom Flat' },
+          { key: 'bedrooms', label: 'Bedrooms', placeholder: 'e.g. 3' },
+          { key: 'bathrooms', label: 'Bathrooms', placeholder: 'e.g. 3' },
+          { key: 'furnishing', label: 'Furnishing', placeholder: 'e.g. Furnished / Unfurnished' },
+          { key: 'size', label: 'Plot / Floor Size', placeholder: 'e.g. 600 sqm' }
+        ];
+      case 'Fashion':
+        return [
+          { key: 'brand', label: 'Brand', placeholder: 'e.g. Nike, Zara' },
+          { key: 'size', label: 'Size', placeholder: 'e.g. XL, 43 EU' },
+          { key: 'color', label: 'Color', placeholder: 'e.g. Black' },
+          { key: 'material', label: 'Material', placeholder: 'e.g. Leather, Cotton' }
+        ];
+      default:
+        return [
+          { key: 'brand', label: 'Brand', placeholder: 'e.g. Brand name' },
+          { key: 'model', label: 'Model / Type', placeholder: 'e.g. Model number' },
+          { key: 'color', label: 'Color', placeholder: 'e.g. Black / Silver' },
+          { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 6 Months' }
+        ];
+    }
+  };
+
   const openEditModal = (item) => {
+    const existingSpecs = {
+      brand: item.brand || '',
+      model: item.model || '',
+      processor: item.processor || '',
+      ram: item.ram || '',
+      storage: item.storage || '',
+      ...(item.specifications || {})
+    };
     setEditingItem(item);
     setEditForm({
       title: item.title || '',
       price: item.price || '',
       location: item.location || '',
+      condition: item.condition || 'UK Used',
+      category: item.category || 'Computers',
+      subCategory: item.subCategory || '',
+      specifications: existingSpecs,
       description: item.description || ''
     });
   };
@@ -110,10 +295,25 @@ export default function SellerDashboard() {
 
     setSavingEdit(true);
     try {
+      const cleanedSpecs = {};
+      Object.entries(editForm.specifications || {}).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && String(v).trim() !== '') {
+          cleanedSpecs[k] = String(v).trim();
+        }
+      });
+
       const updatedFields = {
         title: editForm.title.trim(),
         price: Number(editForm.price),
         location: editForm.location.trim(),
+        condition: editForm.condition || 'UK Used',
+        category: editForm.category || 'Others',
+        subCategory: editForm.subCategory || '',
+        specifications: cleanedSpecs,
+        brand: cleanedSpecs.brand || '',
+        model: cleanedSpecs.model || '',
+        ram: cleanedSpecs.ram || '',
+        storage: cleanedSpecs.storage || '',
         description: editForm.description.trim(),
         updatedAt: new Date().toISOString()
       };
@@ -297,28 +497,35 @@ export default function SellerDashboard() {
                                               <Trash2 size={14} /> Delete
                     </button>
                   </div>
+                                    {item.adStatus === 'pending' && (
+                    <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px] font-bold">
+                      ⏳ Ad Pending Review ({item.adDurationDays}d • ₦{Number(item.adAmountNaira || 0).toLocaleString()})
+                    </div>
+                  )}
+                  {item.adStatus === 'active' && (
+                    <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold">
+                      ✓ Live {item.adType === 'sponsored' ? 'Sponsored' : 'Ad'} (Ends {item.adExpiresAt ? new Date(item.adExpiresAt).toLocaleDateString() : 'Active'})
+                    </div>
+                  )}
+                  {item.adStatus === 'rejected' && (
+                    <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300 text-[11px] font-bold">
+                      ✕ Ad Rejected: {item.adRejectionReason || 'Payment/Listing issue'}
+                    </div>
+                  )}
                   <div className="flex gap-2 mt-2">
                     <button
                       type="button"
-                      onClick={() => handlePromoTier(item, 'promoted')}
-                      className={`flex-1 font-bold py-2 rounded-xl text-[11px] uppercase tracking-wider transition-colors border cursor-pointer ${
-                        item.promoTier === 'promoted'
-                          ? 'bg-[#FF5A00] text-white border-[#FF5A00]'
-                          : 'bg-[#FF5A00]/10 hover:bg-[#FF5A00]/20 text-[#FF5A00] border-[#FF5A00]/30'
-                      }`}
+                      onClick={() => openAdModal(item, 'ad')}
+                      className="flex-1 font-bold py-2 rounded-xl text-[11px] uppercase tracking-wider transition-colors border cursor-pointer bg-[#FF5A00]/10 hover:bg-[#FF5A00]/20 text-[#FF5A00] border-[#FF5A00]/30"
                     >
-                      {item.promoTier === 'promoted' ? '★ Promoted' : 'Promote'}
+                      Run Ad
                     </button>
                     <button
                       type="button"
-                      onClick={() => handlePromoTier(item, 'premium')}
-                      className={`flex-1 font-bold py-2 rounded-xl text-[11px] uppercase tracking-wider transition-colors border cursor-pointer ${
-                        item.promoTier === 'premium'
-                          ? 'bg-amber-500 text-[#0B132B] border-amber-400'
-                          : 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border-amber-500/30'
-                      }`}
+                      onClick={() => openAdModal(item, 'sponsored')}
+                      className="flex-1 font-bold py-2 rounded-xl text-[11px] uppercase tracking-wider transition-colors border cursor-pointer bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border-amber-500/30"
                     >
-                      {item.promoTier === 'premium' ? '👑 Premium' : 'Go Premium'}
+                      Sponsor
                     </button>
                   </div>
                   </div>
@@ -471,7 +678,7 @@ export default function SellerDashboard() {
       {/* EDIT LISTING MODAL */}
       {editingItem && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0D152D] border border-white/10 rounded-[2rem] max-w-lg w-full p-6 sm:p-8 shadow-2xl space-y-6">
+          <div className="bg-[#0D152D] border border-white/10 rounded-[2rem] max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl space-y-6">
             <div className="flex justify-between items-center border-b border-white/[0.06] pb-4">
               <h2 className="text-xl font-black text-white flex items-center gap-2">
                 <Edit3 size={20} className="text-[#FF5A00]" /> Edit Listing
@@ -519,6 +726,87 @@ export default function SellerDashboard() {
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-black text-slate-400 uppercase tracking-wider">Condition</label>
+                  <select
+                    value={editForm.condition || 'UK Used'}
+                    onChange={(e) => setEditForm({ ...editForm, condition: e.target.value })}
+                    className="w-full bg-[#060B19] border border-white/10 rounded-xl px-3 py-3 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
+                  >
+                    <option value="Brand New">Brand New</option>
+                    <option value="UK Used">UK Used</option>
+                    <option value="Foreign Used">Foreign Used</option>
+                    <option value="Nigerian Used">Nigerian Used</option>
+                    <option value="Refurbished">Refurbished</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-black text-slate-400 uppercase tracking-wider">Category</label>
+                  <select
+                    value={editForm.category || 'Computers'}
+                    onChange={(e) => {
+                      const nextCat = e.target.value;
+                      const subs = EDIT_CATEGORIES[nextCat] || [];
+                      setEditForm({
+                        ...editForm,
+                        category: nextCat,
+                        subCategory: subs[0] || '',
+                        specifications: {}
+                      });
+                    }}
+                    className="w-full bg-[#060B19] border border-white/10 rounded-xl px-3 py-3 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
+                  >
+                    {Object.keys(EDIT_CATEGORIES).map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-black text-slate-400 uppercase tracking-wider">Sub-Category</label>
+                  <select
+                    value={editForm.subCategory || ''}
+                    onChange={(e) => setEditForm({ ...editForm, subCategory: e.target.value })}
+                    className="w-full bg-[#060B19] border border-white/10 rounded-xl px-3 py-3 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
+                  >
+                    <option value="">Select Sub-Category</option>
+                    {(EDIT_CATEGORIES[editForm.category] || []).map((sub) => (
+                      <option key={sub} value={sub}>{sub}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="bg-[#060B19]/70 border border-white/10 rounded-2xl p-4 space-y-3">
+                <div className="text-xs font-black text-[#FF5A00] uppercase tracking-wider">
+                  Key Specifications ({editForm.category || 'General'})
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {getEditSpecFields(editForm.category).map((field) => (
+                    <div key={field.key} className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-400 uppercase">{field.label}</label>
+                      <input
+                        type="text"
+                        placeholder={field.placeholder}
+                        value={(editForm.specifications && editForm.specifications[field.key]) || ''}
+                        onChange={(e) =>
+                          setEditForm({
+                            ...editForm,
+                            specifications: {
+                              ...(editForm.specifications || {}),
+                              [field.key]: e.target.value
+                            }
+                          })
+                        }
+                        className="w-full bg-[#0D152D] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF5A00]"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
               <div className="space-y-1.5">
                 <label className="text-xs font-black text-slate-400 uppercase tracking-wider">Description</label>
                 <textarea
@@ -544,6 +832,167 @@ export default function SellerDashboard() {
                 >
                   <Save size={15} /> {savingEdit ? 'Saving...' : 'Save Changes'}
                 </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {adModalItem && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-[#0F1A38] border border-slate-700 rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl my-8">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <h2 className="text-base font-black text-white uppercase tracking-wider">Launch Ad Campaign</h2>
+                <p className="text-xs text-slate-400 truncate max-w-xs">{adModalItem.title}</p>
+              </div>
+              <button type="button" onClick={() => setAdModalItem(null)} className="text-slate-400 hover:text-white p-1.5 rounded-lg bg-white/5 cursor-pointer">
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={(e) => handleSubmitAdCampaign(e, false)} className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setAdForm(f => ({ ...f, adType: 'ad' }))}
+                  className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
+                    adForm.adType === 'ad' ? 'bg-[#FF5A00]/20 border-[#FF5A00] text-white' : 'bg-[#16223F] border-slate-700 text-slate-300'
+                  }`}
+                >
+                  <div className="text-xs font-black uppercase">Standard Ad</div>
+                  <div className="text-[11px] text-slate-400 mt-0.5">"Ad" badge & priority rank</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAdForm(f => ({ ...f, adType: 'sponsored' }))}
+                  className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
+                    adForm.adType === 'sponsored' ? 'bg-amber-500/20 border-amber-400 text-white' : 'bg-[#16223F] border-slate-700 text-slate-300'
+                  }`}
+                >
+                  <div className="text-xs font-black uppercase text-amber-400">Sponsored Top</div>
+                  <div className="text-[11px] text-slate-400 mt-0.5">"Sponsored" badge & #1 slot</div>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-400 uppercase mb-1">Duration</label>
+                  <select
+                    value={adForm.durationDays}
+                    onChange={(e) => setAdForm(f => ({ ...f, durationDays: Number(e.target.value) }))}
+                    className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white"
+                  >
+                    <option value={3}>3 Days</option>
+                    <option value={7}>1 Week (7 Days)</option>
+                    <option value={14}>2 Weeks (14 Days)</option>
+                    <option value={30}>1 Month (30 Days)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-400 uppercase mb-1">Target Audience</label>
+                  <select
+                    value={adForm.targetLocation}
+                    onChange={(e) => setAdForm(f => ({ ...f, targetLocation: e.target.value }))}
+                    className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white"
+                  >
+                    <option value="All Nigeria">All Nigeria</option>
+                    <option value="Lagos">Lagos Buyers</option>
+                    <option value="Abuja">Abuja Buyers</option>
+                    <option value="Port Harcourt">Port Harcourt Buyers</option>
+                    <option value="Category Buyers">Category-Matched Buyers</option>
+                  </select>
+                </div>
+              </div>
+
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={handlePaystackAdPayment}
+                    className="w-full bg-[#00C3F7] hover:bg-[#00aee0] text-[#0B132B] font-black py-3 rounded-xl text-xs uppercase tracking-wider shadow-lg cursor-pointer transition-colors"
+                  >
+                    ⚡ Pay ₦{(AD_PRICING[adForm.adType][adForm.durationDays] || 0).toLocaleString()} Instantly with Paystack (Auto-Approve)
+                  </button>
+                  <div className="text-center text-[10px] font-bold text-slate-500 uppercase tracking-widest my-2">
+                    — OR PAY VIA MANUAL BANK TRANSFER —
+                  </div>
+                </div>
+              <div className="bg-[#16223F] border border-slate-700 rounded-xl p-3.5 space-y-1.5">
+                <div className="flex justify-between items-center">
+                  <span className="text-xs text-slate-400 font-bold">Total Campaign Cost:</span>
+                  <span className="text-lg font-black text-[#FF5A00]">
+                    ₦{(AD_PRICING[adForm.adType][adForm.durationDays] || 0).toLocaleString()}
+                  </span>
+                </div>
+                <div className="mt-2 p-3 rounded-lg bg-[#0B132B] border border-slate-700/80 space-y-1.5 text-xs">
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-400">Bank Name:</span>
+                    <span className="font-bold text-white">Moniepoint</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-400">Account Number:</span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-black text-[#FF5A00] tracking-wider">5125375276</span>
+                      <button
+                        type="button"
+                        onClick={() => { navigator.clipboard.writeText('5125375276'); alert('Account number copied!'); }}
+                        className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                      >
+                        Copy
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-400">Account Name:</span>
+                    <span className="font-bold text-white">EBIGBO VITUS CHUKWUEBUKA</span>
+                  </div>
+                </div>
+                <p className="text-[11px] text-slate-400 pt-1">
+                  Transfer the exact amount above, then enter your sender name and transfer reference below for fast approval.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  placeholder="Bank Sender Name"
+                  value={adForm.senderName}
+                  onChange={(e) => setAdForm(f => ({ ...f, senderName: e.target.value }))}
+                  className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white"
+                />
+                <input
+                  type="text"
+                  placeholder="Transfer Ref / Receipt ID"
+                  value={adForm.paymentRef}
+                  onChange={(e) => setAdForm(f => ({ ...f, paymentRef: e.target.value }))}
+                  className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setAdModalItem(null)}
+                  className="flex-1 bg-white/5 hover:bg-white/10 text-slate-300 font-bold py-3 rounded-xl text-xs uppercase tracking-wider cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingAd}
+                  className="flex-1 bg-[#FF5A00] hover:bg-[#e05000] text-white font-black py-3 rounded-xl text-xs uppercase tracking-wider shadow-lg cursor-pointer disabled:opacity-50"
+                >
+                  {submittingAd ? 'Submitting...' : 'Submit for Review'}
+                </button>
+                {currentUser?.email?.toLowerCase() === 'boldcassy2@gmail.com' && (
+                  <button
+                    type="button"
+                    disabled={submittingAd}
+                    onClick={() => handleSubmitAdCampaign(null, true)}
+                    className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-2.5 rounded-xl text-xs uppercase tracking-wider cursor-pointer"
+                  >
+                    CEO Instant Activate (Bypass Review)
+                  </button>
+                )}
               </div>
             </form>
           </div>
