@@ -68,9 +68,28 @@ export default function SellerDashboard() {
         targetLocation: adForm.targetLocation,
         sellerUid: currentUser?.uid || ''
       },
-      onSuccess: (transaction) => {
+      onSuccess: async (transaction) => {
+        const paidItem = adModalItem;
         setAdModalItem(null);
-        alert(`Payment successful (Ref: ${transaction.reference})! Our Bold.ng bot is activating your ad now—refresh in a few seconds to see it live.`);
+        try {
+          const resp = await fetch('/api/verify-paystack-ad', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              reference: transaction.reference,
+              productId: paidItem?.id
+            })
+          });
+          const result = await resp.json();
+          if (resp.ok && result.activated) {
+            alert(`Payment verified (Ref: ${transaction.reference})! Your ad is now LIVE on Bold.ng!`);
+          } else {
+            alert(`Payment received (Ref: ${transaction.reference})! Background verification is finishing—refresh in a few seconds.`);
+          }
+        } catch (err) {
+          console.error('Immediate Paystack verification fallback:', err);
+          alert(`Payment received (Ref: ${transaction.reference})! Our webhook bot is activating your ad automatically.`);
+        }
       },
       onCancel: () => {
         // Seller closed popup without paying
