@@ -62,16 +62,7 @@ export default function CeoDashboard({
   const [loadingReports, setLoadingReports] = useState(true);
   const [actionBusyId, setActionBusyId] = useState(null);
   const adCampaigns = Array.isArray(items)
-    ? items.filter(
-        (entry) =>
-          entry &&
-          (entry.adStatus ||
-            entry.adType ||
-            entry.promoTier === 'promoted' ||
-            entry.promoTier === 'premium' ||
-            entry.isPromoted ||
-            entry.isPremium)
-      )
+    ? items.filter((entry) => entry && Boolean(entry.adStatus))
     : [];
 
   useEffect(() => {
@@ -96,9 +87,57 @@ export default function CeoDashboard({
         console.error('Error listening to reports:', error);
         setLoadingReports(false);
       }
-    );
+    );
+  const handleApproveAd = async (item) => {
+    if (!item?.id) return;
+    setActionBusyId(item.id);
+    try {
+      const days = Number(item.adDurationDays || 7);
+      const adType = item.adType === 'sponsored' ? 'sponsored' : 'ad';
+      const now = new Date();
+      const expires = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
 
-    return () => unsubscribe();
+      await updateDoc(doc(db, 'products', item.id), {
+        adStatus: 'active',
+        adType,
+        adApprovedAt: now.toISOString(),
+        adExpiresAt: expires.toISOString(),
+        adRejectionReason: '',
+        promoTier: adType === 'sponsored' ? 'premium' : 'promoted',
+        isPromoted: true,
+        isPremium: adType === 'sponsored'
+      });
+      alert(`Approved! "${item.title}" is now live for ${days} days.`);
+    } catch (err) {
+      console.error('Error approving ad:', err);
+      alert('Could not approve ad. Check Firestore permissions and console.');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleRejectAd = async (item) => {
+    if (!item?.id) return;
+    const reason = window.prompt('Reason for rejecting this ad (optional):', 'Payment transfer not yet confirmed') || 'Payment or listing requirements not met';
+    setActionBusyId(item.id);
+    try {
+      await updateDoc(doc(db, 'products', item.id), {
+        adStatus: 'rejected',
+        adRejectionReason: reason,
+        promoTier: 'none',
+        isPromoted: false,
+        isPremium: false
+      });
+      alert(`Rejected ad for "${item.title}".`);
+    } catch (err) {
+      console.error('Error rejecting ad:', err);
+      alert('Could not reject ad. Check Firestore permissions and console.');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  return () => unsubscribe();
   }, []);
 
   const pendingReportsCount = reports.filter((r) => (r.status || 'Pending') === 'Pending').length;
@@ -179,7 +218,55 @@ export default function CeoDashboard({
     }
   };
 
-  const activeDeptObj = DEPARTMENTS.find((d) => d.id === selectedDepartment);
+  const activeDeptObj = DEPARTMENTS.find((d) => d.id === selectedDepartment);
+  const handleApproveAd = async (item) => {
+    if (!item?.id) return;
+    setActionBusyId(item.id);
+    try {
+      const days = Number(item.adDurationDays || 7);
+      const adType = item.adType === 'sponsored' ? 'sponsored' : 'ad';
+      const now = new Date();
+      const expires = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+
+      await updateDoc(doc(db, 'products', item.id), {
+        adStatus: 'active',
+        adType,
+        adApprovedAt: now.toISOString(),
+        adExpiresAt: expires.toISOString(),
+        adRejectionReason: '',
+        promoTier: adType === 'sponsored' ? 'premium' : 'promoted',
+        isPromoted: true,
+        isPremium: adType === 'sponsored'
+      });
+      alert(`Approved! "${item.title}" is now live for ${days} days.`);
+    } catch (err) {
+      console.error('Error approving ad:', err);
+      alert('Could not approve ad. Check Firestore permissions and console.');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleRejectAd = async (item) => {
+    if (!item?.id) return;
+    const reason = window.prompt('Reason for rejecting this ad (optional):', 'Payment transfer not yet confirmed') || 'Payment or listing requirements not met';
+    setActionBusyId(item.id);
+    try {
+      await updateDoc(doc(db, 'products', item.id), {
+        adStatus: 'rejected',
+        adRejectionReason: reason,
+        promoTier: 'none',
+        isPromoted: false,
+        isPremium: false
+      });
+      alert(`Rejected ad for "${item.title}".`);
+    } catch (err) {
+      console.error('Error rejecting ad:', err);
+      alert('Could not reject ad. Check Firestore permissions and console.');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#060B19] py-10 px-4 sm:px-6 lg:px-8 text-white">
@@ -340,8 +427,57 @@ export default function CeoDashboard({
               <div className="space-y-3">
                 {transactions.map((tx) => {
                   const txKey = tx.docId || tx.id;
-                  const isBusy = actionBusyId === txKey;
-                  return (
+                  const isBusy = actionBusyId === txKey;
+  const handleApproveAd = async (item) => {
+    if (!item?.id) return;
+    setActionBusyId(item.id);
+    try {
+      const days = Number(item.adDurationDays || 7);
+      const adType = item.adType === 'sponsored' ? 'sponsored' : 'ad';
+      const now = new Date();
+      const expires = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+
+      await updateDoc(doc(db, 'products', item.id), {
+        adStatus: 'active',
+        adType,
+        adApprovedAt: now.toISOString(),
+        adExpiresAt: expires.toISOString(),
+        adRejectionReason: '',
+        promoTier: adType === 'sponsored' ? 'premium' : 'promoted',
+        isPromoted: true,
+        isPremium: adType === 'sponsored'
+      });
+      alert(`Approved! "${item.title}" is now live for ${days} days.`);
+    } catch (err) {
+      console.error('Error approving ad:', err);
+      alert('Could not approve ad. Check Firestore permissions and console.');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleRejectAd = async (item) => {
+    if (!item?.id) return;
+    const reason = window.prompt('Reason for rejecting this ad (optional):', 'Payment transfer not yet confirmed') || 'Payment or listing requirements not met';
+    setActionBusyId(item.id);
+    try {
+      await updateDoc(doc(db, 'products', item.id), {
+        adStatus: 'rejected',
+        adRejectionReason: reason,
+        promoTier: 'none',
+        isPromoted: false,
+        isPremium: false
+      });
+      alert(`Rejected ad for "${item.title}".`);
+    } catch (err) {
+      console.error('Error rejecting ad:', err);
+      alert('Could not reject ad. Check Firestore permissions and console.');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  return (
                     <div
                       key={txKey}
                       className="p-5 bg-white/[0.02] border border-white/[0.05] rounded-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
@@ -413,9 +549,57 @@ export default function CeoDashboard({
               <div className="space-y-4">
                 {reports.map((report) => {
                   const status = report.status || 'Pending';
-                  const isBusy = actionBusyId === report.id;
+                  const isBusy = actionBusyId === report.id;
+  const handleApproveAd = async (item) => {
+    if (!item?.id) return;
+    setActionBusyId(item.id);
+    try {
+      const days = Number(item.adDurationDays || 7);
+      const adType = item.adType === 'sponsored' ? 'sponsored' : 'ad';
+      const now = new Date();
+      const expires = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
 
-                  return (
+      await updateDoc(doc(db, 'products', item.id), {
+        adStatus: 'active',
+        adType,
+        adApprovedAt: now.toISOString(),
+        adExpiresAt: expires.toISOString(),
+        adRejectionReason: '',
+        promoTier: adType === 'sponsored' ? 'premium' : 'promoted',
+        isPromoted: true,
+        isPremium: adType === 'sponsored'
+      });
+      alert(`Approved! "${item.title}" is now live for ${days} days.`);
+    } catch (err) {
+      console.error('Error approving ad:', err);
+      alert('Could not approve ad. Check Firestore permissions and console.');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleRejectAd = async (item) => {
+    if (!item?.id) return;
+    const reason = window.prompt('Reason for rejecting this ad (optional):', 'Payment transfer not yet confirmed') || 'Payment or listing requirements not met';
+    setActionBusyId(item.id);
+    try {
+      await updateDoc(doc(db, 'products', item.id), {
+        adStatus: 'rejected',
+        adRejectionReason: reason,
+        promoTier: 'none',
+        isPromoted: false,
+        isPremium: false
+      });
+      alert(`Rejected ad for "${item.title}".`);
+    } catch (err) {
+      console.error('Error rejecting ad:', err);
+      alert('Could not reject ad. Check Firestore permissions and console.');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  return (
                     <div
                       key={report.id}
                       className="p-5 bg-white/[0.02] border border-white/[0.06] rounded-2xl space-y-4"
@@ -623,8 +807,57 @@ export default function CeoDashboard({
                 {selectedDepartment === 'logistics' && (
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     {['Lagos Hub', 'Abuja Hub', 'Port Harcourt Hub'].map((hub) => {
-                      const hubItems = items.filter((i) => (i.location || '').toLowerCase().includes(hub.split(' ')[0].toLowerCase()));
-                      return (
+                      const hubItems = items.filter((i) => (i.location || '').toLowerCase().includes(hub.split(' ')[0].toLowerCase()));
+  const handleApproveAd = async (item) => {
+    if (!item?.id) return;
+    setActionBusyId(item.id);
+    try {
+      const days = Number(item.adDurationDays || 7);
+      const adType = item.adType === 'sponsored' ? 'sponsored' : 'ad';
+      const now = new Date();
+      const expires = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+
+      await updateDoc(doc(db, 'products', item.id), {
+        adStatus: 'active',
+        adType,
+        adApprovedAt: now.toISOString(),
+        adExpiresAt: expires.toISOString(),
+        adRejectionReason: '',
+        promoTier: adType === 'sponsored' ? 'premium' : 'promoted',
+        isPromoted: true,
+        isPremium: adType === 'sponsored'
+      });
+      alert(`Approved! "${item.title}" is now live for ${days} days.`);
+    } catch (err) {
+      console.error('Error approving ad:', err);
+      alert('Could not approve ad. Check Firestore permissions and console.');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleRejectAd = async (item) => {
+    if (!item?.id) return;
+    const reason = window.prompt('Reason for rejecting this ad (optional):', 'Payment transfer not yet confirmed') || 'Payment or listing requirements not met';
+    setActionBusyId(item.id);
+    try {
+      await updateDoc(doc(db, 'products', item.id), {
+        adStatus: 'rejected',
+        adRejectionReason: reason,
+        promoTier: 'none',
+        isPromoted: false,
+        isPremium: false
+      });
+      alert(`Rejected ad for "${item.title}".`);
+    } catch (err) {
+      console.error('Error rejecting ad:', err);
+      alert('Could not reject ad. Check Firestore permissions and console.');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  return (
                         <div key={hub} className="p-5 bg-white/[0.02] border border-white/[0.06] rounded-2xl space-y-2">
                           <h4 className="font-black text-white">{hub}</h4>
                           <p className="text-2xl font-mono font-black text-[#FF5A00]">{hubItems.length}</p>
@@ -646,63 +879,176 @@ export default function CeoDashboard({
           </div>
         )}
 
-        {/* TAB 5: PLATFORM INVENTORY */}
-        {activeTab === 'ads' && (
-          <div className="space-y-4">
-            <h2 className="text-lg font-black text-white uppercase tracking-wider">Sponsored & Ad Review Queue</h2>
-            {adCampaigns.length === 0 ? (
-              <div className="bg-[#111C3A] border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-sm">
-                No ad campaigns submitted yet.
+        {/* TAB 5: AD APPROVALS & LIVE PERFORMANCE MONITOR */}
+        {activeTab === 'ads' && (() => {
+          const nowMs = Date.now();
+          const enrichedAds = adCampaigns.map((entry) => {
+            const expMs = entry.adExpiresAt ? new Date(entry.adExpiresAt).getTime() : null;
+            const isExpired = entry.adStatus === 'active' && expMs && !Number.isNaN(expMs) && expMs <= nowMs;
+            const effectiveStatus = isExpired ? 'expired' : entry.adStatus;
+            const views = Number(entry.adViews || 0);
+            const clicks = Number(entry.adContactClicks || 0);
+            const ctr = views > 0 ? ((clicks / views) * 100).toFixed(1) : '0.0';
+            return { ...entry, effectiveStatus, views, clicks, ctr };
+          });
+
+          const totalActive = enrichedAds.filter((a) => a.effectiveStatus === 'active').length;
+          const totalViews = enrichedAds.reduce((acc, a) => acc + a.views, 0);
+          const totalClicks = enrichedAds.reduce((acc, a) => acc + a.clicks, 0);
+          const avgCtr = totalViews > 0 ? ((totalClicks / totalViews) * 100).toFixed(1) : '0.0';
+
+          const buildPromoText = (ad) => {
+            const adId = ad.id || ad.docId;
+            const priceText = `₦${Number(ad.price || 0).toLocaleString('en-NG')}`;
+            const locText = ad.location || ad.adTargetLocation || 'Nigeria';
+            const link = `https://thebold.com.ng/product/${adId}`;
+            return `🔥 VERIFIED DEAL ON BOLD.NG!\n\n📦 ${ad.title}\n💰 Price: ${priceText}\n📍 Location: ${locText}\n🛡️ Buy safely or contact the seller directly on Bold.ng\n\n👉 View listing now: ${link}`;
+          };
+
+          const handleShareDeal = async (ad) => {
+            const promoText = buildPromoText(ad);
+            try {
+              await navigator.clipboard.writeText(promoText);
+              alert(`Copied ready-to-post promo for "${ad.title}"!\n\nPaste it directly into WhatsApp Status, WhatsApp Channels, or Facebook Groups.`);
+            } catch (err) {
+              console.error('Clipboard copy failed:', err);
+              window.prompt('Copy this promo message:', promoText);
+            }
+          };
+
+          return (
+            <div className="space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-lg font-black text-white uppercase tracking-wider">
+                    Sponsored & Ad Review + Performance Monitor
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Audit live views, buyer clicks, and expiration status to resolve seller performance questions transparently
+                  </p>
+                </div>
               </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {adCampaigns.map((item) => (
-                  <div key={item.id} className="bg-[#111C3A] border border-slate-800 rounded-2xl p-4 space-y-3">
-                    <div className="flex justify-between items-start gap-2">
-                      <div>
-                        <div className="text-sm font-black text-white">{item.title}</div>
-                        <div className="text-xs text-slate-400">
-                          {item.sellerName || item.businessName || 'Seller'} • {item.adTargetLocation || 'All Nigeria'}
+
+              {/* Ad Delivery Summary Strip */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="bg-[#111C3A] border border-slate-800 rounded-2xl p-4">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">Live Running Ads</div>
+                  <div className="text-2xl font-black text-emerald-400 mt-1">{totalActive}</div>
+                </div>
+                <div className="bg-[#111C3A] border border-slate-800 rounded-2xl p-4">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">Total Ad Views</div>
+                  <div className="text-2xl font-black text-white mt-1">{totalViews.toLocaleString()}</div>
+                </div>
+                <div className="bg-[#111C3A] border border-slate-800 rounded-2xl p-4">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">Buyer Clicks</div>
+                  <div className="text-2xl font-black text-[#FF5A00] mt-1">{totalClicks.toLocaleString()}</div>
+                </div>
+                <div className="bg-[#111C3A] border border-slate-800 rounded-2xl p-4">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">Engagement CTR</div>
+                  <div className="text-2xl font-black text-sky-400 mt-1">{avgCtr}%</div>
+                </div>
+              </div>
+
+              {enrichedAds.length === 0 ? (
+                <div className="bg-[#111C3A] border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-sm">
+                  No ad campaigns submitted yet.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {enrichedAds.map((item) => (
+                    <div key={item.id} className="bg-[#111C3A] border border-slate-800 rounded-2xl p-4 space-y-3">
+                      <div className="flex justify-between items-start gap-2">
+                        <div>
+                          <div className="text-sm font-black text-white">{item.title}</div>
+                          <div className="text-xs text-slate-400">
+                            {item.sellerName || item.businessName || 'Seller'} • {item.adTargetLocation || 'All Nigeria'}
+                          </div>
+                        </div>
+                        <span className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full shrink-0 ${
+                          item.effectiveStatus === 'pending' ? 'bg-amber-500/20 text-amber-300' :
+                          item.effectiveStatus === 'active' ? 'bg-emerald-500/20 text-emerald-300' :
+                          item.effectiveStatus === 'expired' ? 'bg-slate-600/30 text-slate-300' :
+                          'bg-red-500/20 text-red-300'
+                        }`}>
+                          {item.effectiveStatus}
+                        </span>
+                      </div>
+
+                      {/* Live Delivery & Performance Telemetry */}
+                      <div className="grid grid-cols-3 gap-2 text-center bg-[#060B19] p-2.5 rounded-xl border border-slate-800/80">
+                        <div>
+                          <div className="text-[10px] text-slate-400 uppercase font-bold">Views</div>
+                          <div className="text-sm font-black text-white">{item.views.toLocaleString()}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-slate-400 uppercase font-bold">Buyer Clicks</div>
+                          <div className="text-sm font-black text-[#FF5A00]">{item.clicks.toLocaleString()}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-slate-400 uppercase font-bold">Click Rate</div>
+                          <div className="text-sm font-black text-emerald-400">{item.ctr}%</div>
                         </div>
                       </div>
-                      <span className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full ${
-                        item.adStatus === 'pending' ? 'bg-amber-500/20 text-amber-300' :
-                        item.adStatus === 'active' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'
-                      }`}>
-                        {item.adStatus}
-                      </span>
-                    </div>
 
-                    <div className="grid grid-cols-2 gap-2 text-xs bg-[#0B132B] p-3 rounded-xl border border-slate-800">
-                      <div><span className="text-slate-400">Plan:</span> <strong className="text-white uppercase">{item.adType || 'ad'}</strong></div>
-                      <div><span className="text-slate-400">Duration:</span> <strong className="text-white">{item.adDurationDays || 7} Days</strong></div>
-                      <div><span className="text-slate-400">Amount:</span> <strong className="text-[#FF5A00]">₦{Number(item.adAmountNaira || 0).toLocaleString()}</strong></div>
-                      <div><span className="text-slate-400">Ref:</span> <strong className="text-white">{item.adPaymentRef || 'N/A'}</strong></div>
-                      <div className="col-span-2"><span className="text-slate-400">Sender:</span> <strong className="text-white">{item.adSenderName || 'N/A'}</strong></div>
-                    </div>
+                      <div className="grid grid-cols-2 gap-2 text-xs bg-[#0B132B] p-3 rounded-xl border border-slate-800">
+                        <div><span className="text-slate-400">Plan:</span> <strong className="text-white uppercase">{item.adType || 'ad'}</strong></div>
+                        <div><span className="text-slate-400">Duration:</span> <strong className="text-white">{item.adDurationDays || 7} Days</strong></div>
+                        <div><span className="text-slate-400">Amount:</span> <strong className="text-[#FF5A00]">₦{Number(item.adAmountNaira || 0).toLocaleString()}</strong></div>
+                        <div>
+                          <span className="text-slate-400">Expires:</span>{' '}
+                          <strong className="text-white">
+                            {item.adExpiresAt ? new Date(item.adExpiresAt).toLocaleDateString() : 'Not started'}
+                          </strong>
+                        </div>
+                        <div><span className="text-slate-400">Ref:</span> <strong className="text-white break-all">{item.adPaymentRef || 'N/A'}</strong></div>
+                        <div><span className="text-slate-400">Sender:</span> <strong className="text-white">{item.adSenderName || 'N/A'}</strong></div>
+                      </div>
 
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleApproveAd(item)}
-                        className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-black py-2.5 rounded-xl text-xs uppercase tracking-wider cursor-pointer"
-                      >
-                        Approve & Go Live
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRejectAd(item)}
-                        className="flex-1 bg-red-600/20 hover:bg-red-600/30 text-red-400 border border-red-500/30 font-black py-2.5 rounded-xl text-xs uppercase tracking-wider cursor-pointer"
-                      >
-                        Reject
-                      </button>
+                      {item.effectiveStatus === 'active' && (
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleShareDeal(item)}
+                            className="flex-1 bg-[#FF5A00] hover:bg-[#e05000] text-white font-black py-2.5 rounded-xl text-xs uppercase tracking-wider cursor-pointer transition-colors"
+                          >
+                            📋 Share Deal (Copy)
+                          </button>
+                          <a
+                            href={`https://wa.me/?text=${encodeURIComponent(buildPromoText(item))}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-4 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 font-black py-2.5 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center transition-colors"
+                          >
+                            💬 WhatsApp
+                          </a>
+                        </div>
+                      )}
+
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={actionBusyId === item.id}
+                          onClick={() => handleApproveAd(item)}
+                          className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-black py-2.5 rounded-xl text-xs uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                        >
+                          {item.effectiveStatus === 'active' || item.effectiveStatus === 'expired' ? 'Renew / Re-Activate' : 'Approve & Go Live'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actionBusyId === item.id}
+                          onClick={() => handleRejectAd(item)}
+                          className="flex-1 bg-red-600/20 hover:bg-red-600/30 text-red-400 border border-red-500/30 font-black py-2.5 rounded-xl text-xs uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                        >
+                          Reject
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {activeTab === 'inventory' && (
           <div className="bg-[#0D152D] border border-white/[0.05] rounded-[2rem] p-6 sm:p-8 shadow-2xl space-y-4">
