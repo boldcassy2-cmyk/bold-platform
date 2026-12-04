@@ -301,7 +301,7 @@ export default function CeoDashboard({
               activeTab === 'ads' ? 'bg-amber-500 text-[#0B132B] shadow-lg' : 'text-slate-400 hover:text-white'
             }`}
           >
-            <DollarSign size={14} /> Ad Reviews ({adCampaigns.filter(a => a.adStatus === 'pending').length})
+            <DollarSign size={14} /> Ad Reviews ({listings.filter(a => a.adStatus === 'pending').length})
           </button>
 
           <button
