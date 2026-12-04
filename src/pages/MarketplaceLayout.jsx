@@ -163,7 +163,10 @@ export default function MarketplaceLayout({
           .toLowerCase();
         if (!haystack.includes(q)) return false;
       }
-      return true;
+            return true;
+    }).sort((a, b) => {
+      const rank = (x) => (x.promoTier === 'premium' || x.isPremium ? 2 : (x.promoTier === 'promoted' || x.isPromoted ? 1 : 0));
+      return rank(b) - rank(a);
     });
   }, [tabItems, selectedCategory, selectedSubCategory, selectedLocation, searchQuery]);
 
@@ -461,7 +464,7 @@ export default function MarketplaceLayout({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
             {filteredItems.map((item) => {
               const itemId = item.id || item.docId;
               const isSolo = item.sellerType === 'solo';
@@ -492,13 +495,13 @@ export default function MarketplaceLayout({
               return (
                 <article
                   key={itemId}
-                  className="group bg-white border border-slate-200/90 hover:border-[#FF5A00]/50 rounded-3xl overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-2xl hover:-translate-y-1 transition-all duration-300"
+                  className="group bg-white border border-slate-200/90 hover:border-[#FF5A00]/50 rounded-2xl overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-2xl hover:-translate-y-1 transition-all duration-300"
                 >
                   <div>
                     {/* LARGE, BRIGHT IMAGE STAGE */}
                     <div
                       onClick={() => navigate(`/product/${itemId}`)}
-                      className="relative w-full h-64 sm:h-72 bg-slate-50 border-b border-slate-100 overflow-hidden flex items-center justify-center cursor-pointer"
+                      className="relative w-full h-40 sm:h-48 bg-slate-50 border-b border-slate-100 overflow-hidden flex items-center justify-center cursor-pointer"
                     >
                       {hasImage ? (
                         <img
@@ -512,26 +515,36 @@ export default function MarketplaceLayout({
                       )}
 
                       <span
-                        className={`absolute top-4 left-4 inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide px-3 py-1.5 rounded-full shadow-sm ${
+                        className={`absolute top-2 left-2 inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide px-3 py-1.5 rounded-full shadow-sm ${
                           isSolo ? 'bg-blue-600 text-white' : 'bg-[#0B132B] text-white'
                         }`}
                       >
                         {isSolo ? (
                           <>
-                            <UserCheck size={13} /> Solo / Service
+                            <UserCheck size={13} className="shrink-0" /> <span className="truncate max-w-[140px]">{item.sellerName || item.businessName || 'Bold.ng Seller'}</span>
                           </>
                         ) : (
                           <>
-                            <ShieldCheck size={13} className="text-[#FF5A00]" /> Escrow Verified
+                            <ShieldCheck size={13} className="text-[#FF5A00] shrink-0" /> <span className="truncate max-w-[140px]">{item.sellerName || item.businessName || 'Bold.ng Store'}</span>
                           </>
                         )}
                       </span>
 
-                      {conditionText && (
-                        <span className="absolute top-4 right-4 text-[11px] font-bold px-3 py-1 rounded-full bg-white/95 text-[#0B132B] border border-slate-200 shadow-sm">
+                                            {conditionText && (
+                        <span className="absolute top-2 right-2 text-[11px] font-bold px-3 py-1 rounded-full bg-white/95 text-[#0B132B] border border-slate-200 shadow-sm">
                           {conditionText}
                         </span>
                       )}
+
+                      {(item.promoTier === 'premium' || item.isPremium) ? (
+                        <span className="absolute bottom-2 left-2 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-400 text-[#0B132B] shadow-md">
+                          Sponsored
+                        </span>
+                      ) : (item.promoTier === 'promoted' || item.isPromoted) ? (
+                        <span className="absolute bottom-2 left-2 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#FF5A00] text-white shadow-md">
+                          Ad
+                        </span>
+                      ) : null}
                     </div>
 
                     {/* CARD DETAILS */}
