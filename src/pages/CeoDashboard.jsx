@@ -294,6 +294,15 @@ export default function CeoDashboard({
           >
             <Activity size={15} /> Activity Monitor
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('ads')}
+            className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer ${
+              activeTab === 'ads' ? 'bg-amber-500 text-[#0B132B] shadow-lg' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <DollarSign size={14} /> Ad Reviews ({adCampaigns.filter(a => a.adStatus === 'pending').length})
+          </button>
 
           <button
             type="button"
