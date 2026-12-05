@@ -26,17 +26,17 @@ export default async function handler(req, res) {
   const todayIso = new Date().toISOString().split('T')[0];
 
   const staticRoutes = [
-    { loc: ${SITE_URL}/, changefreq: 'daily', priority: '1.0', lastmod: todayIso },
-    { loc: ${SITE_URL}/marketplace, changefreq: 'hourly', priority: '0.9', lastmod: todayIso },
-    { loc: ${SITE_URL}/escrow, changefreq: 'weekly', priority: '0.7', lastmod: todayIso },
-    { loc: ${SITE_URL}/signup, changefreq: 'monthly', priority: '0.6', lastmod: todayIso }
+    { loc: `${SITE_URL}/`, changefreq: 'daily', priority: '1.0', lastmod: todayIso },
+    { loc: `${SITE_URL}/marketplace`, changefreq: 'hourly', priority: '0.9', lastmod: todayIso },
+    { loc: `${SITE_URL}/escrow`, changefreq: 'weekly', priority: '0.7', lastmod: todayIso },
+    { loc: `${SITE_URL}/signup`, changefreq: 'monthly', priority: '0.6', lastmod: todayIso }
   ];
 
   let productEntries = [];
 
   if (PROJECT_ID) {
     try {
-      const endpoint = https://firestore.googleapis.com/v1/projects//databases/(default)/documents/products?pageSize=1000;
+      const endpoint = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/products?pageSize=1000`;
       const response = await fetch(endpoint);
 
       if (response.ok) {
@@ -73,7 +73,7 @@ export default async function handler(req, res) {
             const lastmod = String(lastmodRaw).split('T')[0];
 
             return {
-              loc: ${SITE_URL}/product/,
+              loc: `${SITE_URL}/product/${encodeURIComponent(id)}`,
               lastmod,
               changefreq: isSponsored ? 'daily' : isActiveAd ? 'daily' : 'weekly',
               priority: isSponsored ? '1.0' : isActiveAd ? '0.9' : '0.8',
@@ -91,19 +91,19 @@ export default async function handler(req, res) {
   const allUrls = [...staticRoutes, ...productEntries];
   const xmlItems = allUrls
     .map(
-      (u) =>   <url>
-    <loc></loc>
-    <lastmod></lastmod>
-    <changefreq></changefreq>
-    <priority></priority>
-  </url>
+      (u) => `  <url>
+    <loc>${escapeXml(u.loc)}</loc>
+    <lastmod>${escapeXml(u.lastmod)}</lastmod>
+    <changefreq>${escapeXml(u.changefreq)}</changefreq>
+    <priority>${escapeXml(u.priority)}</priority>
+  </url>`
     )
     .join('\n');
 
-  const xml = <?xml version="1.0" encoding="UTF-8"?>
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-
-</urlset>;
+${xmlItems}
+</urlset>`;
 
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
   res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
