@@ -1,137 +1,458 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { db } from '../firebase';
+import { collection, onSnapshot } from 'firebase/firestore';
+import {
+  Search,
+  Plus,
+  Flame,
+  Smartphone,
+  Laptop,
+  Car,
+  Home as HomeIcon,
+  Shirt,
+  Sofa,
+  Tv,
+  Sparkles,
+  Wrench,
+  ShieldCheck,
+  Store,
+  HelpCircle,
+  BadgeCheck,
+  Package,
+  MapPin,
+  ChevronDown
+} from 'lucide-react';
+
+const NIGERIA_LOCATIONS = [
+  'All Nigeria',
+  'Lagos State',
+  'Abuja (FCT)',
+  'Rivers State',
+  'Ogun State',
+  'Oyo State',
+  'Kano State',
+  'Enugu State',
+  'Delta State',
+  'Anambra State',
+  'Kaduna State'
+];
+
+const CATEGORIES = [
+  { id: 'post', label: 'Post ad', icon: Plus, isPost: true },
+  { id: 'trending', label: 'Trending', icon: Flame, color: 'text-[#FF5A00]', query: '' },
+  { id: 'laptops', label: 'Laptops & Tech', icon: Laptop, color: 'text-[#0B132B]', query: 'Laptops' },
+  { id: 'phones', label: 'Phones & Tablets', icon: Smartphone, color: 'text-sky-600', query: 'Phones' },
+  { id: 'vehicles', label: 'Vehicles', icon: Car, color: 'text-blue-700', query: 'Vehicles' },
+  { id: 'property', label: 'Property', icon: HomeIcon, color: 'text-emerald-700', query: 'Property' },
+  { id: 'fashion', label: 'Fashion', icon: Shirt, color: 'text-rose-600', query: 'Fashion' },
+  { id: 'home', label: 'Home & Furniture', icon: Sofa, color: 'text-amber-700', query: 'Home' },
+  { id: 'electronics', label: 'Electronics', icon: Tv, color: 'text-indigo-700', query: 'Electronics' },
+  { id: 'beauty', label: 'Beauty & Care', icon: Sparkles, color: 'text-pink-600', query: 'Beauty' },
+  { id: 'services', label: 'Services', icon: Wrench, color: 'text-slate-700', query: 'Services' },
+  { id: 'all', label: 'All Categories', icon: Package, color: 'text-[#0B132B]', query: '' }
+];
 
 export default function Home() {
   const navigate = useNavigate();
+  const [spotlightAds, setSpotlightAds] = useState([]);
+  const [latestItems, setLatestItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedLocation, setSelectedLocation] = useState('All Nigeria');
+
+  useEffect(() => {
+    const unsub = onSnapshot(
+      collection(db, 'products'),
+      (snapshot) => {
+        const now = Date.now();
+        const allActive = snapshot.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((item) => item && item.status !== 'sold' && !item.isSold);
+
+        const activeAds = allActive
+          .filter((item) => {
+            if (item.adStatus !== 'active') return false;
+            if (item.adExpiresAt) {
+              const expMs = new Date(item.adExpiresAt).getTime();
+              if (!Number.isNaN(expMs) && expMs <= now) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => {
+            const aSpon = a.adType === 'sponsored' || a.promoTier === 'premium' || a.isPremium ? 1 : 0;
+            const bSpon = b.adType === 'sponsored' || b.promoTier === 'premium' || b.isPremium ? 1 : 0;
+            if (bSpon !== aSpon) return bSpon - aSpon;
+            const aTime = a.adApprovedAt ? new Date(a.adApprovedAt).getTime() : 0;
+            const bTime = b.adApprovedAt ? new Date(b.adApprovedAt).getTime() : 0;
+            return bTime - aTime;
+          })
+          .slice(0, 8);
+
+        const fresh = [...allActive]
+          .sort((a, b) => {
+            const aTime = a.createdAt?.seconds ? a.createdAt.seconds * 1000 : new Date(a.createdAt || 0).getTime();
+            const bTime = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : new Date(b.createdAt || 0).getTime();
+            return bTime - aTime;
+          })
+          .slice(0, 12);
+
+        setSpotlightAds(activeAds);
+        setLatestItems(fresh);
+        setLoading(false);
+      },
+      (err) => {
+        console.error('Home products listener error:', err);
+        setLoading(false);
+      }
+    );
+
+    return () => unsub();
+  }, []);
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    const params = new URLSearchParams();
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
+    if (selectedLocation !== 'All Nigeria') params.set('location', selectedLocation);
+    const qs = params.toString();
+    navigate(qs ? `/marketplace?${qs}` : '/marketplace');
+  };
+
+  const handleCategoryClick = (cat) => {
+    if (cat.isPost) {
+      navigate('/signup');
+      return;
+    }
+    if (cat.query) {
+      navigate(`/marketplace?category=${encodeURIComponent(cat.query)}`);
+    } else {
+      navigate('/marketplace');
+    }
+  };
+
+  const getCoverImage = (item) =>
+    (Array.isArray(item.images) && item.images[0]) ||
+    item.imageUrl ||
+    (item.img?.startsWith('http') ? item.img : '') ||
+    '';
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-12">
-      {/* Quick Categories Bar */}
-      <div className="bg-white border-b border-slate-200 overflow-x-auto scrollbar-hide shadow-sm">
-        <div className="flex gap-8 p-4 max-w-7xl mx-auto min-w-max justify-center">
-          <button onClick={() => navigate('/marketplace')} className="flex flex-col items-center gap-2 text-slate-600 hover:text-[#FF5A00] transition-colors cursor-pointer">
-            <span className="text-2xl">🛍️</span>
-            <span className="text-xs font-bold">All Departments</span>
-          </button>
-          <button onClick={() => navigate('/marketplace')} className="flex flex-col items-center gap-2 text-slate-600 hover:text-[#FF5A00] transition-colors cursor-pointer">
-            <span className="text-2xl">📱</span>
-            <span className="text-xs font-bold">Phones & Tech</span>
-          </button>
-          <button onClick={() => navigate('/marketplace')} className="flex flex-col items-center gap-2 text-slate-600 hover:text-[#FF5A00] transition-colors cursor-pointer">
-            <span className="text-2xl">👕</span>
-            <span className="text-xs font-bold">Fashion & Wear</span>
-          </button>
-          <button onClick={() => navigate('/marketplace')} className="flex flex-col items-center gap-2 text-slate-600 hover:text-[#FF5A00] transition-colors cursor-pointer">
-            <span className="text-2xl">💻</span>
-            <span className="text-xs font-bold">Computing</span>
-          </button>
-          <button onClick={() => navigate('/escrow')} className="flex flex-col items-center gap-2 text-slate-600 hover:text-green-600 transition-colors cursor-pointer">
-            <span className="text-2xl">🛡️</span>
-            <span className="text-xs font-bold">Escrow Protected</span>
-          </button>
-          <button onClick={() => navigate('/marketplace')} className="flex flex-col items-center gap-2 text-slate-600 hover:text-blue-600 transition-colors cursor-pointer">
-            <span className="text-2xl">⭐</span>
-            <span className="text-xs font-bold">Verified Stores</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Main Hero Section */}
-      <div className="bg-[#0B132B] text-white py-20 px-4 text-center border-b-4 border-[#FF5A00]">
-        <h1 className="text-4xl md:text-6xl font-black mb-6 tracking-tight">
-          Nigeria's High-Trust<br />Multi-Vendor Marketplace
-        </h1>
-        <p className="text-slate-300 mb-10 max-w-2xl mx-auto text-lg leading-relaxed">
-          Shop securely with Escrow Protection &amp; verified vendors. Experience zero-scam online shopping, instant storefront creation, and lightning-fast delivery across Nigeria.
-        </p>
-        <div className="flex flex-col sm:flex-row justify-center gap-4 max-w-xl mx-auto">
-          <button onClick={() => navigate('/marketplace')} className="flex-1 bg-[#FF5A00] text-white px-8 py-4 rounded-xl font-black text-lg hover:bg-orange-600 shadow-lg shadow-orange-500/30 transition-all transform hover:-translate-y-1 cursor-pointer">
-            🛒 Shop Marketplace
-          </button>
-          <button onClick={() => navigate('/signup')} className="flex-1 bg-white text-[#0B132B] px-8 py-4 rounded-xl font-black text-lg hover:bg-slate-100 shadow-lg transition-all transform hover:-translate-y-1 cursor-pointer">
-            🚀 Become a Merchant
-          </button>
-        </div>
-      </div>
-
-      {/* BOLD.NG VISION & FUTURE HQ SHOWCASE */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-4">
-        <div className="bg-[#0D152D] border border-white/[0.06] rounded-[2.5rem] p-6 sm:p-10 shadow-2xl grid grid-cols-1 lg:grid-cols-2 gap-10 items-center relative overflow-hidden">
-          <div className="absolute -top-24 -right-24 w-72 h-72 bg-[#FF5A00]/15 blur-[100px] rounded-full pointer-events-none"></div>
-
-          {/* Left: Vision Copy */}
-          <div className="space-y-5 relative z-10 text-left">
-            <span className="inline-block text-[11px] font-black uppercase tracking-widest text-[#FF5A00] bg-[#FF5A00]/10 border border-[#FF5A00]/25 px-3.5 py-1.5 rounded-full">
-              Our Vision • Built for Nigeria
-            </span>
-
-            <h2 className="text-3xl sm:text-4xl font-black text-white leading-tight tracking-tight">
-              Building the Future of Safe Commerce in Nigeria
-            </h2>
-
-            <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-              Bold.ng brings two worlds under one roof: <strong className="text-white">Escrow-protected Verified Merchants</strong> and <strong className="text-white">Direct-Contact Solo Sellers &amp; Artisans</strong>. Our planned flagship headquarters represents our long-term commitment to trust, fast fulfillment hubs, and empowering local businesses nationwide.
-            </p>
-
-            <div className="grid grid-cols-2 gap-4 pt-2">
-              <div className="bg-[#060B19] border border-white/[0.05] p-4 rounded-2xl">
-                <p className="text-[#FF5A00] font-black text-lg">100% Escrow</p>
-                <p className="text-xs text-slate-400 mt-0.5">Protected Merchant Orders</p>
-              </div>
-              <div className="bg-[#060B19] border border-white/[0.05] p-4 rounded-2xl">
-                <p className="text-emerald-400 font-black text-lg">Direct P2P</p>
-                <p className="text-xs text-slate-400 mt-0.5">Zero Middleman for Solo Sellers</p>
-              </div>
-            </div>
-
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={() => navigate('/marketplace')}
-                className="bg-[#FF5A00] hover:bg-[#e05000] text-white font-black text-xs uppercase tracking-wider px-6 py-3.5 rounded-xl shadow-[0_4px_20px_rgba(255,90,0,0.35)] transition-all cursor-pointer"
+    <div className="min-h-screen bg-white text-[#0B132B] pb-16">
+      {/* 1. JIJI-STYLE TOP SEARCH BAR */}
+      <section className="bg-[#0B132B] px-4 pt-4 pb-6 rounded-b-3xl shadow-sm">
+        <div className="max-w-5xl mx-auto">
+          <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-2.5">
+            <div className="relative sm:w-48 shrink-0">
+              <select
+                value={selectedLocation}
+                onChange={(e) => setSelectedLocation(e.target.value)}
+                aria-label="Select Location"
+                className="w-full appearance-none bg-white text-[#0B132B] font-semibold text-sm rounded-xl pl-3.5 pr-9 py-3.5 focus:outline-none focus:ring-2 focus:ring-[#FF5A00] cursor-pointer"
               >
-                Explore the Marketplace →
-              </button>
-            </div>
-          </div>
-
-          {/* Right: Dream HQ Image */}
-          <div className="relative z-10">
-            <div className="rounded-[2rem] overflow-hidden border border-white/10 shadow-2xl bg-[#060B19]">
-              <img
-                src="/bold-hq.jpg"
-                alt="Bold.ng Future Headquarters Concept"
-                className="w-full h-auto object-cover hover:scale-[1.02] transition-transform duration-700"
+                {NIGERIA_LOCATIONS.map((loc) => (
+                  <option key={loc} value={loc}>
+                    {loc}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                size={16}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"
               />
             </div>
-            <p className="text-[11px] text-slate-400 text-center mt-3 font-medium">
-              Architectural concept of the future Bold.ng Corporate Headquarters
-            </p>
-          </div>
+
+            <div className="relative flex-1">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="I am looking for..."
+                className="w-full bg-white text-[#0B132B] placeholder:text-slate-400 text-sm font-medium rounded-xl pl-4 pr-12 py-3.5 focus:outline-none focus:ring-2 focus:ring-[#FF5A00]"
+              />
+              <button
+                type="submit"
+                aria-label="Search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-slate-600 hover:text-[#FF5A00] cursor-pointer transition-colors"
+              >
+                <Search size={19} />
+              </button>
+            </div>
+          </form>
         </div>
       </section>
 
-      {/* Auth Prompt Section */}
-      <div className="max-w-4xl mx-auto py-16 px-4 text-center">
-        <h2 className="text-2xl font-black text-slate-900 mb-2">Sign in for the best experience</h2>
-        <p className="text-slate-500 mb-8">Access personalized orders, track escrow payments, and manage your store.</p>
-        <button onClick={() => navigate('/signup')} className="bg-slate-900 text-white px-10 py-3 rounded-xl font-bold hover:bg-slate-800 transition-colors shadow-md cursor-pointer">
-          Sign In / Register Securely
-        </button>
-        <p className="text-xs font-bold text-green-600 mt-4 flex items-center justify-center gap-1">
-          <span className="text-sm">🛡️</span> Protected by Bold.ng Trust Protocol
-        </p>
-      </div>
+      <main className="max-w-5xl mx-auto px-4 space-y-10 mt-5">
+        {/* 2. QUICK ACTION PILLS */}
+        <section className="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            onClick={() => navigate('/escrow')}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 text-[#0B132B] text-xs font-bold cursor-pointer transition-colors"
+          >
+            <ShieldCheck size={15} className="text-indigo-600" /> Escrow Protection
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/signup')}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 text-[#0B132B] text-xs font-bold cursor-pointer transition-colors"
+          >
+            <Store size={15} className="text-emerald-600" /> How to sell
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/marketplace')}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-[#0B132B] text-xs font-bold cursor-pointer transition-colors"
+          >
+            <BadgeCheck size={15} className="text-[#FF5A00]" /> Verified Deals
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/marketplace')}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[#0B132B] text-xs font-bold cursor-pointer transition-colors"
+          >
+            <HelpCircle size={15} className="text-slate-600" /> How to buy
+          </button>
+        </section>
 
-      {/* Empty State / Catalog Prompt */}
-      <div className="max-w-7xl mx-auto px-4 text-center bg-white border border-slate-200 rounded-3xl py-16 shadow-sm">
-        <span className="text-5xl block mb-4">🛍️</span>
-        <h2 className="text-2xl font-black text-slate-900 mb-2">Standard Marketplace Catalog</h2>
-        <p className="text-slate-500 mb-6">Explore live products from Verified Merchants and Solo Sellers across Nigeria.</p>
-        <button onClick={() => navigate('/marketplace')} className="text-[#FF5A00] font-bold hover:underline cursor-pointer">
-          Browse Live Marketplace 🚀
-        </button>
-      </div>
+        {/* 3. JIJI-STYLE 4-COLUMN CATEGORY GRID */}
+        <section>
+          <div className="grid grid-cols-4 sm:grid-cols-6 gap-x-3 gap-y-5">
+            {CATEGORIES.map((cat) => {
+              const Icon = cat.icon;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => handleCategoryClick(cat)}
+                  className="group flex flex-col items-center text-center gap-2 cursor-pointer"
+                >
+                  <div
+                    className={`w-full aspect-square max-w-[76px] rounded-2xl flex items-center justify-center transition-transform group-hover:scale-105 ${
+                      cat.isPost
+                        ? 'bg-[#FF5A00] text-white shadow-sm'
+                        : 'bg-[#F4F5F7] group-hover:bg-slate-200/80'
+                    }`}
+                  >
+                    {cat.isPost ? (
+                      <div className="w-9 h-9 rounded-full bg-white text-[#FF5A00] flex items-center justify-center">
+                        <Icon size={22} strokeWidth={2.75} />
+                      </div>
+                    ) : (
+                      <Icon size={28} strokeWidth={1.8} className={cat.color} />
+                    )}
+                  </div>
+                  <span className="text-[11px] sm:text-xs font-medium text-slate-800 leading-tight line-clamp-2">
+                    {cat.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 4. AMAZON-STYLE SPONSORED SPOTLIGHT */}
+        {spotlightAds.length > 0 && (
+          <section className="space-y-4 pt-2 border-t border-slate-100">
+            <div className="flex items-end justify-between">
+              <div>
+                <h2 className="text-lg sm:text-xl font-black text-[#0B132B] tracking-tight">
+                  Sponsored Spotlight
+                </h2>
+                <p className="text-xs text-slate-500">Featured verified deals across Nigeria</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/marketplace')}
+                className="text-xs font-bold text-[#0B132B] underline underline-offset-4 hover:text-[#FF5A00] cursor-pointer"
+              >
+                See all
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-7">
+              {spotlightAds.map((ad) => {
+                const coverImg = getCoverImage(ad);
+                const isSponsoredTier =
+                  ad.adType === 'sponsored' || ad.promoTier === 'premium' || ad.isPremium;
+
+                return (
+                  <div
+                    key={ad.id}
+                    onClick={() => navigate(`/product/${ad.id}`)}
+                    className="group cursor-pointer flex flex-col"
+                  >
+                    <div className="relative aspect-square w-full bg-[#F6F6F6] rounded-xl overflow-hidden flex items-center justify-center p-3">
+                      {coverImg ? (
+                        <img
+                          src={coverImg}
+                          alt={ad.title}
+                          loading="lazy"
+                          className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
+                        />
+                      ) : (
+                        <Package size={36} className="text-slate-300" />
+                      )}
+                      <span
+                        className={`absolute top-2 left-2 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${
+                          isSponsoredTier
+                            ? 'bg-[#FF5A00] text-white'
+                            : 'bg-[#0B132B] text-white'
+                        }`}
+                      >
+                        {isSponsoredTier ? 'Sponsored' : 'Ad'}
+                      </span>
+                    </div>
+
+                    <div className="pt-2.5 space-y-1">
+                      <h3 className="text-sm font-bold text-[#0B132B] line-clamp-1 group-hover:text-[#FF5A00] transition-colors">
+                        {ad.title}
+                      </h3>
+                      <p className="text-sm font-black text-[#0B132B]">
+                        ₦{Number(ad.price || 0).toLocaleString('en-NG')}
+                      </p>
+                      {(ad.location || ad.adTargetLocation) && (
+                        <p className="text-[11px] text-slate-500 flex items-center gap-1 truncate">
+                          <MapPin size={11} className="shrink-0" />
+                          {ad.location || ad.adTargetLocation}
+                        </p>
+                      )}
+                      <span className="inline-block text-xs font-medium text-[#0B132B] underline underline-offset-4 pt-0.5 group-hover:text-[#FF5A00]">
+                        Shop now
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* 5. AMAZON-STYLE FRESH LISTINGS GRID */}
+        <section className="space-y-4 pt-2 border-t border-slate-100">
+          <div className="flex items-end justify-between">
+            <div>
+              <h2 className="text-lg sm:text-xl font-black text-[#0B132B] tracking-tight">
+                Fresh on Bold.ng
+              </h2>
+              <p className="text-xs text-slate-500">Latest items from verified sellers</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/marketplace')}
+              className="text-xs font-bold text-[#0B132B] underline underline-offset-4 hover:text-[#FF5A00] cursor-pointer"
+            >
+              Browse marketplace
+            </button>
+          </div>
+
+          {loading ? (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              {[1, 2, 3, 4].map((n) => (
+                <div key={n} className="space-y-2 animate-pulse">
+                  <div className="aspect-square bg-[#F6F6F6] rounded-xl" />
+                  <div className="h-3.5 bg-slate-200 rounded w-3/4" />
+                  <div className="h-3.5 bg-slate-200 rounded w-1/2" />
+                </div>
+              ))}
+            </div>
+          ) : latestItems.length === 0 ? (
+            <div className="bg-[#F6F6F6] rounded-2xl p-8 text-center text-sm text-slate-500">
+              No listings available yet. Click <strong>Post ad</strong> above to list your first item.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-7">
+              {latestItems.map((item) => {
+                const coverImg = getCoverImage(item);
+                return (
+                  <div
+                    key={item.id}
+                    onClick={() => navigate(`/product/${item.id}`)}
+                    className="group cursor-pointer flex flex-col"
+                  >
+                    <div className="aspect-square w-full bg-[#F6F6F6] rounded-xl overflow-hidden flex items-center justify-center p-3">
+                      {coverImg ? (
+                        <img
+                          src={coverImg}
+                          alt={item.title}
+                          loading="lazy"
+                          className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
+                        />
+                      ) : (
+                        <Package size={36} className="text-slate-300" />
+                      )}
+                    </div>
+
+                    <div className="pt-2.5 space-y-1">
+                      <h3 className="text-sm font-bold text-[#0B132B] line-clamp-1 group-hover:text-[#FF5A00] transition-colors">
+                        {item.title}
+                      </h3>
+                      <p className="text-sm font-black text-[#0B132B]">
+                        ₦{Number(item.price || 0).toLocaleString('en-NG')}
+                      </p>
+                      <span className="inline-block text-xs font-medium text-[#0B132B] underline underline-offset-4 pt-0.5 group-hover:text-[#FF5A00]">
+                        Shop now
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* 6. BOLD.NG CORPORATE HEADQUARTERS & ABOUT SECTION */}
+        <section className="bg-[#0B132B] text-white rounded-3xl overflow-hidden shadow-lg grid grid-cols-1 lg:grid-cols-12">
+          <div className="lg:col-span-6 relative min-h-[260px] bg-slate-900">
+            <img
+              src="/bold-hq.jpg"
+              alt="Bold.ng Corporate Headquarters"
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute top-4 left-4 bg-[#0B132B]/90 backdrop-blur-sm border border-white/15 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest text-[#FF5A00]">
+              Bold.ng Vision &amp; Headquarters
+            </div>
+          </div>
+
+          <div className="lg:col-span-6 p-6 sm:p-8 lg:p-10 flex flex-col justify-center space-y-4">
+            <span className="text-[11px] font-black uppercase tracking-widest text-[#FF5A00]">
+              CAC-Registered Nigerian Marketplace
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
+              About Bold.ng — Built for Safe, Nationwide Commerce
+            </h2>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              Bold.ng is Nigeria&apos;s 2-in-1 hybrid marketplace combining structured retail with local classifieds. Whether you are buying verified gadgets, vehicles, property, or everyday essentials—or growing your business across all 36 states and the FCT—Bold.ng connects buyers and sellers directly with built-in anti-scam safeguards and optional Escrow protection for verified merchants.
+            </p>
+            <div className="grid grid-cols-2 gap-3 pt-1 text-xs">
+              <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+                <div className="font-black text-white">Verified Escrow</div>
+                <div className="text-slate-400 mt-0.5">Protected checkout for registered merchants</div>
+              </div>
+              <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+                <div className="font-black text-white">Direct Classifieds</div>
+                <div className="text-slate-400 mt-0.5">Instant WhatsApp, Call &amp; in-app chat</div>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => navigate('/marketplace')}
+                className="bg-[#FF5A00] hover:bg-[#e05000] text-white font-bold text-xs uppercase tracking-wider px-5 py-3 rounded-xl cursor-pointer transition-colors"
+              >
+                Explore Marketplace
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/signup')}
+                className="bg-white/10 hover:bg-white/15 text-white font-bold text-xs uppercase tracking-wider px-5 py-3 rounded-xl cursor-pointer transition-colors"
+              >
+                Start Selling Free
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, increment } from 'firebase/firestore';
 import { db } from '../firebase';
 import {
   ArrowLeft,
@@ -101,6 +101,107 @@ export default function ProductDetails({
     };
   }, [product]);
 
+  // Helper: resolve viewer location (Vercel Geo) + sex & age group (logged-in profile)
+  const getViewerDemographics = async () => {
+    let location = 'Nigeria';
+    try {
+      const cachedLoc = typeof window !== 'undefined' ? window.sessionStorage.getItem('bold_viewer_loc') : null;
+      if (cachedLoc) {
+        location = cachedLoc;
+      } else {
+        const res = await fetch('/api/viewer-geo');
+        if (res.ok) {
+          const geo = await res.json();
+          if (geo?.location) {
+            location = geo.location;
+            if (typeof window !== 'undefined') window.sessionStorage.setItem('bold_viewer_loc', location);
+          }
+        }
+      }
+    } catch {}
+
+    let sex = 'Guest / Unspecified';
+    let ageGroup = 'Guest / Unspecified';
+
+    if (currentUser?.uid && db) {
+      try {
+        const uSnap = await getDoc(doc(db, 'users', currentUser.uid));
+        if (uSnap.exists()) {
+          const u = uSnap.data() || {};
+          const rawSex = u.sex || u.gender || u.sellerProfile?.sex || u.sellerProfile?.gender || '';
+          if (rawSex) {
+            sex = String(rawSex).trim();
+          }
+
+          if (u.ageGroup) {
+            ageGroup = String(u.ageGroup).trim();
+          } else {
+            const ageNum = Number(u.age || 0);
+            if (ageNum > 0) {
+              if (ageNum < 18) ageGroup = 'Under 18';
+              else if (ageNum <= 24) ageGroup = '18-24';
+              else if (ageNum <= 34) ageGroup = '25-34';
+              else if (ageNum <= 44) ageGroup = '35-44';
+              else if (ageNum <= 54) ageGroup = '45-54';
+              else ageGroup = '55+';
+            }
+          }
+        }
+      } catch {}
+    }
+
+    const cleanKey = (val) => String(val || 'Unknown').replace(/[.#$/\[\]]/g, '-').trim() || 'Unknown';
+    return {
+      locKey: cleanKey(location),
+      sexKey: cleanKey(sex),
+      ageKey: cleanKey(ageGroup)
+    };
+  };
+
+  // Track real-time Ad Views + Demographics (once per session, excluding seller self-views)
+  useEffect(() => {
+    const prodId = product?.id || product?.docId;
+    if (!db || !prodId || product?.adStatus !== 'active') return;
+    if (product?.adExpiresAt && new Date(product.adExpiresAt).getTime() <= Date.now()) return;
+
+    const ownerId = product?.sellerId || product?.merchantId || product?.ownerUid;
+    if (currentUser?.uid && ownerId && currentUser.uid === ownerId) return;
+
+    const viewKey = `bold_ad_viewed_${prodId}`;
+    if (typeof window !== 'undefined' && window.sessionStorage.getItem(viewKey)) return;
+
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem(viewKey, '1');
+    }
+
+    getViewerDemographics().then(({ locKey, sexKey, ageKey }) => {
+      updateDoc(doc(db, 'products', prodId), {
+        adViews: increment(1),
+        [`adDemo.viewLocations.${locKey}`]: increment(1),
+        [`adDemo.viewSex.${sexKey}`]: increment(1),
+        [`adDemo.viewAge.${ageKey}`]: increment(1)
+      }).catch(() => {});
+    });
+  }, [product, currentUser]);
+
+  const trackAdContactClick = () => {
+    const prodId = product?.id || product?.docId;
+    if (!db || !prodId || product?.adStatus !== 'active') return;
+    if (product?.adExpiresAt && new Date(product.adExpiresAt).getTime() <= Date.now()) return;
+
+    const ownerId = product?.sellerId || product?.merchantId || product?.ownerUid;
+    if (currentUser?.uid && ownerId && currentUser.uid === ownerId) return;
+
+    getViewerDemographics().then(({ locKey, sexKey, ageKey }) => {
+      updateDoc(doc(db, 'products', prodId), {
+        adContactClicks: increment(1),
+        [`adDemo.clickLocations.${locKey}`]: increment(1),
+        [`adDemo.clickSex.${sexKey}`]: increment(1),
+        [`adDemo.clickAge.${ageKey}`]: increment(1)
+      }).catch(() => {});
+    });
+  };
+
   const relatedItems = useMemo(() => {
     if (!product || !items.length) return [];
     const currentId = product.id || product.docId;
@@ -113,6 +214,128 @@ export default function ProductDetails({
       )
       .slice(0, 3);
   }, [items, product]);
+
+  const sponsoredSimilarItems = useMemo(() => {
+    if (!product || !items.length) return [];
+    const currentId = product.id || product.docId;
+    const now = Date.now();
+
+    return items
+      .filter((i) => {
+        const itemId = i.id || i.docId;
+        if (!itemId || itemId === currentId) return false;
+        if (i.status === 'sold' || i.isSold) return false;
+        if (i.adStatus !== 'active') return false;
+        if (i.adExpiresAt) {
+          const expMs = new Date(i.adExpiresAt).getTime();
+          if (!Number.isNaN(expMs) && expMs <= now) return false;
+        }
+        return !product.category || !i.category || i.category === product.category;
+      })
+      .sort((a, b) => {
+        const aSpon = a.adType === 'sponsored' || a.promoTier === 'premium' || a.isPremium ? 1 : 0;
+        const bSpon = b.adType === 'sponsored' || b.promoTier === 'premium' || b.isPremium ? 1 : 0;
+        if (bSpon !== aSpon) return bSpon - aSpon;
+        const aTime = a.adApprovedAt ? new Date(a.adApprovedAt).getTime() : 0;
+        const bTime = b.adApprovedAt ? new Date(b.adApprovedAt).getTime() : 0;
+        return bTime - aTime;
+      })
+      .slice(0, 4);
+  }, [items, product]);
+
+  // Dynamic SEO: title, meta description, canonical URL, and Google Product JSON-LD
+  useEffect(() => {
+    if (!product) return;
+
+    const prodId = product.id || product.docId;
+    const priceNum = Number(product.price || 0);
+    const formattedPrice = `₦${priceNum.toLocaleString('en-NG')}`;
+    const loc = product.location || product.adTargetLocation || 'Nigeria';
+    const canonicalUrl = `https://thebold.com.ng/product/${prodId}`;
+    const coverImg =
+      (Array.isArray(product.images) && product.images[0]) ||
+      product.imageUrl ||
+      (product.img?.startsWith('http') ? product.img : 'https://thebold.com.ng/bold-hq.jpg');
+
+    const prevTitle = document.title;
+    document.title = `${product.title} – ${formattedPrice} in ${loc} | Bold.ng`;
+
+    const descText = (
+      product.description ||
+      `Buy ${product.title} for ${formattedPrice} in ${loc} on Bold.ng. Verified sellers and safe marketplace shopping in Nigeria.`
+    )
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 160);
+
+    let metaDesc = document.querySelector('meta[name="description"]');
+    if (!metaDesc) {
+      metaDesc = document.createElement('meta');
+      metaDesc.setAttribute('name', 'description');
+      document.head.appendChild(metaDesc);
+    }
+    const prevDesc = metaDesc.getAttribute('content') || '';
+    metaDesc.setAttribute('content', descText);
+
+    let canonicalLink = document.querySelector('link[rel="canonical"]');
+    if (!canonicalLink) {
+      canonicalLink = document.createElement('link');
+      canonicalLink.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonicalLink);
+    }
+    const prevCanonical = canonicalLink.getAttribute('href') || '';
+    canonicalLink.setAttribute('href', canonicalUrl);
+
+    const conditionRaw = String(product.condition || '').toLowerCase();
+    const schemaCondition = conditionRaw.includes('new')
+      ? 'https://schema.org/NewCondition'
+      : conditionRaw.includes('refurb')
+      ? 'https://schema.org/RefurbishedCondition'
+      : 'https://schema.org/UsedCondition';
+
+    const isOutOfStock = product.status === 'sold' || product.isSold;
+    const jsonLd = {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: product.title,
+      image: Array.isArray(product.images) && product.images.length > 0 ? product.images : [coverImg],
+      description: descText,
+      category: product.category || 'Marketplace',
+      sku: prodId,
+      offers: {
+        '@type': 'Offer',
+        url: canonicalUrl,
+        priceCurrency: 'NGN',
+        price: priceNum,
+        itemCondition: schemaCondition,
+        availability: isOutOfStock
+          ? 'https://schema.org/OutOfStock'
+          : 'https://schema.org/InStock',
+        seller: {
+          '@type': 'Organization',
+          name: product.businessName || product.sellerName || 'Bold.ng Seller'
+        }
+      }
+    };
+
+    const scriptId = 'bold-product-jsonld';
+    let ldScript = document.getElementById(scriptId);
+    if (!ldScript) {
+      ldScript = document.createElement('script');
+      ldScript.id = scriptId;
+      ldScript.type = 'application/ld+json';
+      document.head.appendChild(ldScript);
+    }
+    ldScript.textContent = JSON.stringify(jsonLd);
+
+    return () => {
+      document.title = prevTitle || 'Bold.ng – Buy & Sell Safely in Nigeria';
+      if (metaDesc && prevDesc) metaDesc.setAttribute('content', prevDesc);
+      if (canonicalLink && prevCanonical) canonicalLink.setAttribute('href', prevCanonical);
+      const existingScript = document.getElementById(scriptId);
+      if (existingScript) existingScript.remove();
+    };
+  }, [product]);
 
   if (loading) {
     return (
@@ -292,162 +515,73 @@ export default function ProductDetails({
     }[product.condition] || product.condition;
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-16">
-      {/* Top Breadcrumb Bar */}
-      <div className="bg-[#0B132B] text-white border-b-2 border-[#FF5A00]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4">
+    <div className="min-h-screen bg-white text-[#0B132B] pb-16">
+      {/* Clean White Breadcrumb Bar */}
+      <div className="bg-white border-b border-slate-100">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={() => navigate('/marketplace')}
-            className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-200 hover:text-[#FF5A00] cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-[#FF5A00] cursor-pointer transition-colors"
           >
-            <ArrowLeft size={16} /> Back to Marketplace
+            <ArrowLeft size={15} /> Back to Marketplace
           </button>
 
-          <span className="text-xs font-bold text-slate-300 truncate">
+          <span className="text-xs font-medium text-slate-400 truncate">
             {product.category || 'General'}
-            {product.subCategory ? ` • ${product.subCategory}` : ''}
+            {product.subCategory ? ` / ${product.subCategory}` : ''}
           </span>
         </div>
       </div>
 
       {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* LEFT: LARGE MEDIA STAGE */}
-          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm">
-            <div className="relative w-full min-h-[340px] sm:min-h-[480px] bg-slate-50 flex items-center justify-center p-4 sm:p-6">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+          {/* LEFT: CLEAN AMAZON-STYLE MEDIA STAGE */}
+          <div className="lg:col-span-7 space-y-3">
+            <div className="relative w-full aspect-square sm:aspect-[4/3] bg-[#F6F6F6] rounded-2xl overflow-hidden flex items-center justify-center p-4 sm:p-6">
               {hasMedia ? (
                 isVideo ? (
                   <video
                     src={mediaUrl}
                     controls
-                    className="w-full max-h-[520px] rounded-2xl object-contain bg-black"
+                    className="w-full h-full max-h-[500px] rounded-xl object-contain bg-black"
                   />
                 ) : (
                   <img
                     src={mediaUrl}
                     alt={product.title}
-                    className="w-full max-h-[520px] object-contain rounded-2xl"
+                    className="w-full h-full max-h-[500px] object-contain"
                   />
                 )
               ) : (
-                <Package size={72} className="text-slate-300" />
+                <Package size={64} className="text-slate-300" />
               )}
 
-              <span
-                className={`absolute top-4 left-4 inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wide px-3.5 py-1.5 rounded-full shadow-sm ${
-                  isSolo ? 'bg-blue-600 text-white' : 'bg-[#0B132B] text-white'
-                }`}
-              >
-                {isSolo ? (
-                  <>
-                    <UserCheck size={14} /> {product.sellerName || 'Bold.ng Seller'}
-                  </>
-                ) : (
-                  <>
-                    <ShieldCheck size={14} className="text-[#FF5A00]" /> {product.sellerName || 'Bold.ng Store'}
-                  </>
-                )}
-              </span>
-
               {conditionLabel && (
-                <span className="absolute top-4 right-4 text-xs font-bold px-3.5 py-1.5 rounded-full bg-white text-[#0B132B] border border-slate-200 shadow-sm">
+                <span className="absolute top-3 left-3 text-[11px] font-semibold px-2.5 py-1 rounded-md bg-white/95 text-[#0B132B] shadow-sm">
                   {conditionLabel}
                 </span>
               )}
             </div>
 
-            {/* Universal Share Bar */}
-            <div className="px-6 py-4 bg-white border-t border-slate-100 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-500">Share this listing</span>
-                {Number(product.affiliateCommission || 0) > 0 && currentUser && (
-                  <span className="text-xs font-black text-[#FF5A00]">
-                    Earn {product.affiliateCommission}% affiliate commission
-                  </span>
-                )}
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={handleNativeShare}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#FF5A00] hover:bg-[#e05000] text-white text-xs font-black cursor-pointer transition-colors"
-                >
-                  <Share2 size={14} /> Share Anywhere
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCopyLink}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0B132B] text-xs font-bold cursor-pointer transition-colors"
-                >
-                  {copied ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
-                  {copied ? 'Link Copied' : 'Copy Link'}
-                </button>
-              </div>
-
-              <div className="grid grid-cols-4 gap-2">
-                <button
-                  type="button"
-                  onClick={handleShareWhatsApp}
-                  className="py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold cursor-pointer transition-colors"
-                >
-                  WhatsApp
-                </button>
-                <button
-                  type="button"
-                  onClick={handleShareFacebook}
-                  className="py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold cursor-pointer transition-colors"
-                >
-                  Facebook
-                </button>
-                <button
-                  type="button"
-                  onClick={handleShareX}
-                  className="py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer transition-colors"
-                >
-                  X
-                </button>
-                <button
-                  type="button"
-                  onClick={handleShareTelegram}
-                  className="py-2 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold cursor-pointer transition-colors"
-                >
-                  Telegram
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* RIGHT: PRICE, ACTIONS & SELLER INFO */}
-          <div className="lg:col-span-5 space-y-6">
-            <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-5">
-              <div className="flex items-center justify-between gap-2 text-xs font-bold">
-                <span className="inline-flex items-center gap-1 uppercase tracking-wider text-[#FF5A00]">
-                  <Tag size={13} /> {product.category || 'Marketplace'}
-                </span>
-                <span className="inline-flex items-center gap-1 text-slate-500">
-                  <MapPin size={14} className="text-[#FF5A00]" /> {displayLocation}
-                </span>
-              </div>
-
+            {/* Thumbnail Strip (Directly Below Main Photo) */}
             {mediaItems.length > 1 && (
-              <div className="px-4 sm:px-6 py-3 bg-white border-t border-slate-100 flex items-center gap-2.5 overflow-x-auto">
+              <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
                 {mediaItems.map((item, idx) => (
                   <button
                     key={`${item.url}-${idx}`}
                     type="button"
                     onClick={() => setActiveMediaIndex(idx)}
-                    className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
+                    className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden shrink-0 border-2 bg-[#F6F6F6] transition-all cursor-pointer ${
                       idx === safeIndex
-                        ? 'border-[#FF5A00] ring-2 ring-[#FF5A00]/30 scale-105'
-                        : 'border-slate-200 opacity-75 hover:opacity-100'
+                        ? 'border-[#FF5A00]'
+                        : 'border-transparent opacity-70 hover:opacity-100'
                     }`}
                   >
                     {item.type === 'video' ? (
-                      <div className="w-full h-full bg-[#0B132B] text-white flex flex-col items-center justify-center text-[10px] font-black">
-                        <span>▶ VIDEO</span>
+                      <div className="w-full h-full bg-[#0B132B] text-white flex flex-col items-center justify-center text-[10px] font-bold">
+                        <span>VIDEO</span>
                       </div>
                     ) : (
                       <img
@@ -461,22 +595,82 @@ export default function ProductDetails({
               </div>
             )}
 
-              <h1 className="text-2xl sm:text-3xl font-black text-[#0B132B] leading-tight">
+            {/* Compact Single-Row Share Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-slate-500">Share:</span>
+                {Number(product.affiliateCommission || 0) > 0 && currentUser && (
+                  <span className="text-[11px] font-bold text-[#FF5A00]">
+                    Earn {product.affiliateCommission}%
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleNativeShare}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F4F5F7] hover:bg-slate-200 text-[#0B132B] text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  <Share2 size={13} /> Share
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F4F5F7] hover:bg-slate-200 text-[#0B132B] text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  {copied ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
+                  {copied ? 'Copied' : 'Copy'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleShareWhatsApp}
+                  className="px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  WhatsApp
+                </button>
+                <button
+                  type="button"
+                  onClick={handleShareFacebook}
+                  className="px-3 py-1.5 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  Facebook
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT: CLEAN PRICE, SELLER & ACTIONS */}
+          <div className="lg:col-span-5 space-y-6">
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-bold text-[#0B132B]">
+                  {isSolo ? (
+                    <>
+                      <UserCheck size={14} className="text-blue-600" /> {product.sellerName || 'Bold.ng Seller'}
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck size={14} className="text-[#FF5A00]" /> {product.sellerName || 'Bold.ng Store'}
+                    </>
+                  )}
+                </span>
+                <span className="inline-flex items-center gap-1 text-slate-500 font-medium">
+                  <MapPin size={13} className="text-slate-400" /> {displayLocation}
+                </span>
+              </div>
+
+              <h1 className="text-xl sm:text-2xl font-black text-[#0B132B] leading-snug">
                 {product.title}
               </h1>
 
-              <div className="pt-2 border-t border-slate-100 flex items-end justify-between gap-4">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    Price
-                  </p>
-                  <p className="text-3xl sm:text-4xl font-black text-[#0B132B] tracking-tight mt-1">
-                    ₦{Number(product.price || 0).toLocaleString('en-NG')}
-                  </p>
-                </div>
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-4">
+                <p className="text-3xl font-black text-[#0B132B] tracking-tight">
+                  ₦{Number(product.price || 0).toLocaleString('en-NG')}
+                </p>
 
                 {!isSolo && (
-                  <div className="flex items-center gap-2 bg-slate-100 rounded-xl p-1">
+                  <div className="flex items-center gap-2 bg-[#F4F5F7] rounded-xl p-1">
                     <button
                       type="button"
                       onClick={() => setQuantity((q) => Math.max(1, q - 1))}
@@ -485,7 +679,7 @@ export default function ProductDetails({
                     >
                       <Minus size={14} />
                     </button>
-                    <span className="w-8 text-center text-sm font-black text-[#0B132B]">
+                    <span className="w-7 text-center text-sm font-bold text-[#0B132B]">
                       {quantity}
                     </span>
                     <button
@@ -507,6 +701,7 @@ export default function ProductDetails({
                     {whatsappLink && (
                       <a
                         href={whatsappLink}
+                        onClick={trackAdContactClick}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-4 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors shadow-md"
@@ -537,7 +732,7 @@ export default function ProductDetails({
                     <button
                       type="button"
                       onClick={() =>
-                        onTriggerCheckout && onTriggerCheckout({ ...product, quantity })
+                        { trackAdContactClick(); onTriggerCheckout && onTriggerCheckout({ ...product, quantity }); }
                       }
                       className="w-full bg-[#FF5A00] hover:bg-[#e05000] text-white font-black py-4 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-lg shadow-orange-500/25"
                     >
@@ -547,7 +742,7 @@ export default function ProductDetails({
                     <div className="grid grid-cols-2 gap-3">
                       <button
                         type="button"
-                        onClick={() => onAddToCart && onAddToCart({ ...product, quantity })}
+                        onClick={() => { trackAdContactClick(); onAddToCart && onAddToCart({ ...product, quantity }); }}
                         className="bg-slate-100 hover:bg-slate-200 text-[#0B132B] font-black py-3.5 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
                       >
                         <ShoppingCart size={16} /> Add to Basket
@@ -642,6 +837,89 @@ export default function ProductDetails({
             </p>
           </div>
         </div>
+
+        {/* SPONSORED SIMILAR ITEMS */}
+        {sponsoredSimilarItems.length > 0 && (
+          <div className="mt-12 bg-white border border-[#FF5A00]/25 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-lg sm:text-xl font-black text-[#0B132B]">
+                    Sponsored Similar Items
+                  </h2>
+                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#FF5A00]/10 text-[#FF5A00] border border-[#FF5A00]/25">
+                    Featured
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500">
+                  Promoted listings in {product.category || 'this category'}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              {sponsoredSimilarItems.map((ad) => {
+                const adId = ad.id || ad.docId;
+                const isSponsoredTier =
+                  ad.adType === 'sponsored' || ad.promoTier === 'premium' || ad.isPremium;
+                const coverImg =
+                  (Array.isArray(ad.images) && ad.images[0]) ||
+                  ad.imageUrl ||
+                  (ad.img?.startsWith('http') ? ad.img : '') ||
+                  '';
+
+                return (
+                  <div
+                    key={adId}
+                    onClick={() => {
+                      navigate(`/product/${adId}`);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="group bg-slate-50 hover:bg-white border border-slate-200 hover:border-[#FF5A00]/60 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col"
+                  >
+                    <div className="relative h-40 bg-slate-100 flex items-center justify-center overflow-hidden">
+                      {coverImg ? (
+                        <img
+                          src={coverImg}
+                          alt={ad.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      ) : (
+                        <Package size={36} className="text-slate-300" />
+                      )}
+                      <span
+                        className={`absolute top-2 left-2 text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-sm ${
+                          isSponsoredTier
+                            ? 'bg-[#FF5A00] text-white'
+                            : 'bg-[#0B132B] text-white'
+                        }`}
+                      >
+                        {isSponsoredTier ? 'Sponsored' : 'Ad'}
+                      </span>
+                    </div>
+
+                    <div className="p-3 space-y-1 flex-1 flex flex-col justify-between">
+                      <h3 className="text-xs sm:text-sm font-extrabold text-[#0B132B] line-clamp-2 group-hover:text-[#FF5A00] transition-colors">
+                        {ad.title}
+                      </h3>
+                      <div>
+                        <p className="text-sm sm:text-base font-black text-[#FF5A00]">
+                          ₦{Number(ad.price || 0).toLocaleString('en-NG')}
+                        </p>
+                        {(ad.location || ad.adTargetLocation) && (
+                          <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                            {ad.location || ad.adTargetLocation}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* RELATED LISTINGS */}
         {relatedItems.length > 0 && (

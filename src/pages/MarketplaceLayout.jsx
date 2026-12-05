@@ -211,229 +211,141 @@ export default function MarketplaceLayout({
     searchQuery.trim() !== '';
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-16 overflow-x-hidden">
-      {/* PREMIUM MIDNIGHT BLUE HEADER & SEARCH COMMAND CENTER */}
-      <div className="bg-[#0B132B] text-white border-b-4 border-[#FF5A00] relative overflow-hidden">
-        <div className="absolute -top-24 right-0 w-96 h-96 bg-[#FF5A00]/15 blur-[110px] rounded-full pointer-events-none" />
-
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-5 relative z-10">
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-            <div>
-              <span className="inline-block text-[11px] font-black uppercase tracking-widest text-[#FF5A00] mb-1">
-                Verified Commerce - Escrow Protected
-              </span>
-              <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
-                Bold.ng Marketplace
-              </h1>
-              <p className="text-slate-300 text-xs sm:text-sm mt-1">
-                Shop escrow-protected merchant stores or connect directly with local solo sellers &amp; services.
-              </p>
+    <div className="min-h-screen bg-white text-[#0B132B] pb-16 overflow-x-hidden">
+      {/* SLEEK JIJI-STYLE TOP SEARCH & LOCATION BAR */}
+      <div className="bg-[#0B132B] text-white px-4 pt-4 pb-5 rounded-b-3xl shadow-sm">
+        <div className="max-w-6xl mx-auto space-y-3">
+          {/* Location + Search Row */}
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <div className="relative sm:w-52 shrink-0">
+              <MapPin
+                size={16}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#FF5A00] pointer-events-none"
+              />
+              <select
+                value={selectedLocation}
+                onChange={(e) => setSelectedLocation(e.target.value)}
+                aria-label="Filter by location"
+                className="w-full bg-white text-[#0B132B] font-semibold text-sm rounded-xl pl-10 pr-4 py-3 focus:outline-none focus:ring-2 focus:ring-[#FF5A00] cursor-pointer"
+              >
+                {availableLocations.map((loc) => (
+                  <option key={loc} value={loc}>
+                    {loc === 'All' ? 'All Nigeria' : loc}
+                  </option>
+                ))}
+              </select>
             </div>
 
-            {cartItems.length > 0 && onViewCart && (
-              <button
-                type="button"
-                onClick={onViewCart}
-                className="bg-[#FF5A00] hover:bg-[#e05000] text-white text-sm font-black px-5 py-3 rounded-xl shadow-lg shadow-orange-500/25 flex items-center gap-2 cursor-pointer transition-all"
-              >
-                <ShoppingCart size={17} />
-                View Basket ({cartItems.reduce((s, i) => s + (i.quantity || 1), 0)})
-              </button>
-            )}
+            <div className="relative flex-1">
+              <Search
+                size={17}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="I am looking for phones, laptops, fashion, services..."
+                className="w-full bg-white text-[#0B132B] placeholder:text-slate-400 text-sm font-medium rounded-xl pl-10 pr-4 py-3 focus:outline-none focus:ring-2 focus:ring-[#FF5A00]"
+              />
+            </div>
           </div>
 
-          {/* 3-MODE TABS */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
+          {/* Compact Seller Type Switcher Pills */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
             <button
               type="button"
               onClick={() => handleTabSwitch('all')}
-              className={`p-3.5 sm:p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between ${
+              className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
                 sellerTab === 'all'
-                  ? 'bg-[#FF5A00] border-[#FF5A00] text-white shadow-lg shadow-orange-500/25'
-                  : 'bg-white/[0.05] border-white/10 text-slate-200 hover:bg-white/[0.09]'
+                  ? 'bg-[#FF5A00] text-white'
+                  : 'bg-white/10 text-slate-200 hover:bg-white/20'
               }`}
             >
-              <div className="flex items-center gap-3">
-                <SlidersHorizontal size={19} />
-                <div>
-                  <p className="text-xs font-black uppercase tracking-wider">All Listings</p>
-                  <p className="text-[11px] opacity-85">Amazon + Jiji Directory</p>
-                </div>
-              </div>
-              <span className="text-xs font-mono font-black px-2.5 py-1 rounded-lg bg-black/20">
-                {counts.all}
-              </span>
+              <span>All Listings</span>
             </button>
 
             <button
               type="button"
               onClick={() => handleTabSwitch('merchant')}
-              className={`p-3.5 sm:p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between ${
+              className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
                 sellerTab === 'merchant'
-                  ? 'bg-white border-white text-[#0B132B] shadow-lg'
-                  : 'bg-white/[0.05] border-white/10 text-slate-200 hover:bg-white/[0.09]'
+                  ? 'bg-white text-[#0B132B]'
+                  : 'bg-white/10 text-slate-200 hover:bg-white/20'
               }`}
             >
-              <div className="flex items-center gap-3">
-                <Store size={19} className={sellerTab === 'merchant' ? 'text-[#FF5A00]' : ''} />
-                <div>
-                  <p className="text-xs font-black uppercase tracking-wider">Verified Merchants</p>
-                  <p className="text-[11px] opacity-80">Escrow Vault Protected</p>
-                </div>
-              </div>
-              <span
-                className={`text-xs font-mono font-black px-2.5 py-1 rounded-lg ${
-                  sellerTab === 'merchant' ? 'bg-[#0B132B] text-white' : 'bg-black/20'
-                }`}
-              >
-                {counts.merchant}
-              </span>
+              <ShieldCheck size={13} className={sellerTab === 'merchant' ? 'text-[#FF5A00]' : 'text-emerald-400'} />
+              <span>Escrow Stores</span>
             </button>
 
             <button
               type="button"
               onClick={() => handleTabSwitch('solo')}
-              className={`p-3.5 sm:p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between ${
+              className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
                 sellerTab === 'solo'
-                  ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-600/25'
-                  : 'bg-white/[0.05] border-white/10 text-slate-200 hover:bg-white/[0.09]'
+                  ? 'bg-white text-[#0B132B]'
+                  : 'bg-white/10 text-slate-200 hover:bg-white/20'
               }`}
             >
-              <div className="flex items-center gap-3">
-                <Package size={19} />
-                <div>
-                  <p className="text-xs font-black uppercase tracking-wider">Solo Sellers &amp; Services</p>
-                  <p className="text-[11px] opacity-85">Direct WhatsApp &amp; Call</p>
-                </div>
-              </div>
-              <span className="text-xs font-mono font-black px-2.5 py-1 rounded-lg bg-black/20">
-                {counts.solo}
-              </span>
+              <Store size={13} className={sellerTab === 'solo' ? 'text-[#FF5A00]' : 'text-sky-300'} />
+              <span>Direct Classifieds</span>
             </button>
-          </div>
-
-          {/* SEARCH INPUT + LOCATION DROPDOWN */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-3">
-            <div className="md:col-span-2 relative">
-              <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search phones, laptops, fashion, tailors, services..."
-                className="w-full bg-white text-[#0B132B] placeholder-slate-400 rounded-xl pl-12 pr-4 py-3.5 text-sm font-medium shadow-sm focus:outline-none focus:ring-2 focus:ring-[#FF5A00]"
-              />
-            </div>
-
-            <div className="relative">
-              <MapPin size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#FF5A00] pointer-events-none" />
-              <select
-                value={selectedLocation}
-                onChange={(e) => setSelectedLocation(e.target.value)}
-                className="w-full bg-white text-[#0B132B] rounded-xl pl-12 pr-4 py-3.5 text-sm font-bold shadow-sm focus:outline-none focus:ring-2 focus:ring-[#FF5A00] cursor-pointer"
-              >
-                {availableLocations.map((loc) => (
-                  <option key={loc} value={loc}>
-                    {loc === 'All' ? 'All Locations / Hubs' : loc}
-                  </option>
-                ))}
-              </select>
-            </div>
           </div>
         </div>
       </div>
 
-      {/* MAIN CONTENT AREA (WIDE 1440PX) */}
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-6 space-y-5 sm:space-y-6">
-        {/* MOBILE-FIRST AMAZON & JIJI CATEGORY + SUBCATEGORY BAR */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] sm:text-xs font-black uppercase tracking-widest text-slate-500 flex items-center gap-1.5">
-              <Layers size={14} className="text-[#FF5A00]" /> Categories
-            </span>
-
-            <div className="flex items-center gap-2.5">
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={handleResetFilters}
-                  className="text-xs font-bold text-[#FF5A00] hover:underline flex items-center gap-1 cursor-pointer"
-                >
-                  <RotateCcw size={12} /> Reset
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setShowAllMobileCats((prev) => !prev)}
-                className="md:hidden text-xs font-black text-[#0B132B] bg-slate-100 hover:bg-slate-200 px-3 py-1 rounded-lg cursor-pointer"
-              >
-                {showAllMobileCats ? 'Collapse' : 'See All'}
-              </button>
-            </div>
-          </div>
-
-          {/* Mobile: 1-row swipeable strip (or 2-col grid when "See All" is tapped) | Desktop: Full wrap */}
-          <div
-            className={
-              showAllMobileCats
-                ? 'grid grid-cols-2 gap-2 md:flex md:flex-wrap'
-                : 'flex flex-nowrap overflow-x-auto gap-2 pb-1.5 -mx-1 px-1 md:flex-wrap md:overflow-visible md:pb-0'
-            }
-          >
+      {/* MAIN CONTENT AREA */}
+      <div className="max-w-6xl mx-auto px-4 pt-5 space-y-5">
+        {/* HORIZONTAL SCROLLABLE CATEGORY PILL BAR */}
+        <div className="space-y-2.5 border-b border-slate-100 pb-4">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1">
             {availableCategories.map((cat) => {
               const count = cat === 'All' ? tabItems.length : categoryCounts[cat] || 0;
+              const isSelected = selectedCategory === cat;
               return (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => handleCategorySelect(cat)}
-                  className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-between gap-1.5 ${
-                    showAllMobileCats ? 'text-left leading-snug' : 'whitespace-nowrap'
-                  } ${
-                    selectedCategory === cat
-                      ? 'bg-[#0B132B] text-white shadow-md'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    isSelected
+                      ? 'bg-[#0B132B] text-white shadow-sm'
+                      : 'bg-[#F4F5F7] text-slate-700 hover:bg-slate-200'
                   }`}
                 >
                   <span>{cat}</span>
-                  {count > 0 && (
-                    <span
-                      className={`text-[10px] font-black px-1.5 py-0.5 rounded-md shrink-0 ${
-                        selectedCategory === cat
-                          ? 'bg-[#FF5A00] text-white'
-                          : 'bg-white text-[#0B132B]'
-                      }`}
-                    >
-                      {count}
-                    </span>
-                  )}
                 </button>
               );
             })}
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="shrink-0 whitespace-nowrap px-3.5 py-2 rounded-full text-xs font-bold text-[#FF5A00] bg-orange-50 hover:bg-orange-100 flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <RotateCcw size={12} /> Reset
+              </button>
+            )}
           </div>
 
-          {/* Subcategories: Horizontal swipeable strip on mobile, wrapped on desktop */}
+          {/* Subcategory Pills (Only when a category is selected) */}
           {availableSubCategories.length > 0 && (
-            <div className="pt-3 border-t border-slate-100 space-y-2">
-              <span className="text-[11px] sm:text-xs font-black uppercase tracking-widest text-slate-500 flex items-center gap-1.5">
-                <Tag size={13} className="text-[#FF5A00]" /> {selectedCategory}
-              </span>
-              <div className="flex flex-nowrap overflow-x-auto gap-2 pb-1.5 -mx-1 px-1 md:flex-wrap md:overflow-visible md:pb-0">
-                {availableSubCategories.map((sub) => (
-                  <button
-                    key={sub}
-                    type="button"
-                    onClick={() => setSelectedSubCategory(sub)}
-                    className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
-                      selectedSubCategory === sub
-                        ? 'bg-[#FF5A00] text-white border-[#FF5A00] shadow-sm'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#FF5A00]/40'
-                    }`}
-                  >
-                    {sub}
-                  </button>
-                ))}
-              </div>
+            <div className="flex items-center gap-2 overflow-x-auto pb-0.5 -mx-1 px-1">
+              {availableSubCategories.map((sub) => (
+                <button
+                  key={sub}
+                  type="button"
+                  onClick={() => setSelectedSubCategory(sub)}
+                  className={`shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
+                    selectedSubCategory === sub
+                      ? 'bg-[#FF5A00] text-white border-[#FF5A00]'
+                      : 'bg-white text-slate-600 border-slate-200 hover:border-[#FF5A00]/50'
+                  }`}
+                >
+                  {sub}
+                </button>
+              ))}
             </div>
           )}
         </div>
@@ -441,8 +353,7 @@ export default function MarketplaceLayout({
         {/* RESULTS SUMMARY BAR */}
         <div className="flex items-center justify-between px-1">
           <p className="text-sm text-slate-600">
-            Showing <strong className="text-[#0B132B] font-black">{filteredItems.length}</strong>{' '}
-            {filteredItems.length === 1 ? 'listing' : 'listings'}
+            <strong className="text-[#0B132B] font-black">Browse Listings</strong>
             {selectedCategory !== 'All' && (
               <span>
                 {' '}
@@ -475,17 +386,16 @@ export default function MarketplaceLayout({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-7">
             {filteredItems.map((item) => {
               const itemId = item.id || item.docId;
               const isSolo = item.sellerType === 'solo';
               const displayLocation = item.area || item.location || 'Nigeria';
-              const hasImage = item.img?.startsWith('http');
-              const s = item.specifications || {};
-              const specBrand = s.brand || item.brand;
-              const specRam = s.ram || item.ram;
-              const specStorage = s.storage || item.storage;
-              const specColor = s.color || item.color;
+              const coverImg =
+                (Array.isArray(item.images) && item.images[0]) ||
+                item.imageUrl ||
+                (item.img?.startsWith('http') ? item.img : '') ||
+                '';
               const conditionText = CONDITION_LABELS[item.condition] || item.condition;
 
               const rawSellerWhatsApp =
@@ -503,176 +413,117 @@ export default function MarketplaceLayout({
                   )
                 : null;
 
+              const isAdLive =
+                item.adStatus === 'active' &&
+                (!item.adExpiresAt || new Date(item.adExpiresAt) >= new Date());
+              const isSponsoredTier =
+                isAdLive && (item.adType === 'sponsored' || item.promoTier === 'premium' || item.isPremium);
+              const isPromotedTier =
+                isAdLive && !isSponsoredTier && (item.adType === 'ad' || item.promoTier === 'promoted' || item.isPromoted);
+
               return (
                 <article
                   key={itemId}
-                  className="group bg-white border border-slate-200/90 hover:border-[#FF5A00]/50 rounded-2xl overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-2xl hover:-translate-y-1 transition-all duration-300"
+                  className="group bg-white flex flex-col justify-between"
                 >
                   <div>
-                    {/* LARGE, BRIGHT IMAGE STAGE */}
+                    {/* CLEAN AMAZON-STYLE IMAGE FRAME */}
                     <div
                       onClick={() => navigate(`/product/${itemId}`)}
-                      className="relative w-full h-40 sm:h-48 bg-slate-50 border-b border-slate-100 overflow-hidden flex items-center justify-center cursor-pointer"
+                      className="relative aspect-square w-full bg-[#F6F6F6] rounded-2xl overflow-hidden flex items-center justify-center p-3 cursor-pointer"
                     >
-                      {hasImage ? (
+                      {coverImg ? (
                         <img
-                          src={item.img}
+                          src={coverImg}
                           alt={item.title}
                           loading="lazy"
-                          className="w-full h-full object-contain p-4 group-hover:scale-105 transition-transform duration-500"
+                          className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                         />
                       ) : (
-                        <Package size={56} className="text-slate-300" />
+                        <Package size={44} className="text-slate-300" />
                       )}
 
-                      <span
-                        className={`absolute top-2 left-2 inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide px-3 py-1.5 rounded-full shadow-sm ${
-                          isSolo ? 'bg-blue-600 text-white' : 'bg-[#0B132B] text-white'
-                        }`}
-                      >
-                        {isSolo ? (
-                          <>
-                            <UserCheck size={13} className="shrink-0" /> <span className="truncate max-w-[140px]">{item.sellerName || item.businessName || 'Bold.ng Seller'}</span>
-                          </>
-                        ) : (
-                          <>
-                            <ShieldCheck size={13} className="text-[#FF5A00] shrink-0" /> <span className="truncate max-w-[140px]">{item.sellerName || item.businessName || 'Bold.ng Store'}</span>
-                          </>
-                        )}
-                      </span>
-
-                                            {conditionText && (
-                        <span className="absolute top-2 right-2 text-[11px] font-bold px-3 py-1 rounded-full bg-white/95 text-[#0B132B] border border-slate-200 shadow-sm">
+                      {isSponsoredTier && (
+                        <span className="absolute top-2.5 left-2.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-[#FF5A00] text-white shadow-sm">
+                          Sponsored
+                        </span>
+                      )}
+                      {isPromotedTier && (
+                        <span className="absolute top-2.5 left-2.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-[#0B132B] text-white shadow-sm">
+                          Ad
+                        </span>
+                      )}
+                      {!isSponsoredTier && !isPromotedTier && conditionText && (
+                        <span className="absolute top-2.5 left-2.5 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-white/90 text-[#0B132B] shadow-sm">
                           {conditionText}
                         </span>
                       )}
-
-                                            {(() => {
-                        const isAdLive =
-                          (!item.adStatus || item.adStatus === 'active') &&
-                          (!item.adExpiresAt || new Date(item.adExpiresAt) >= new Date());
-                        if (!isAdLive) return null;
-                        if (item.promoTier === 'premium' || item.isPremium) {
-                          return (
-                            <span className="absolute bottom-2 left-2 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-400 text-[#0B132B] shadow-md">
-                              Sponsored
-                            </span>
-                          );
-                        }
-                        if (item.promoTier === 'promoted' || item.isPromoted) {
-                          return (
-                            <span className="absolute bottom-2 left-2 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#FF5A00] text-white shadow-md">
-                              Ad
-                            </span>
-                          );
-                        }
-                        return null;
-                      })()}
                     </div>
 
-                    {/* CARD DETAILS */}
-                    <div className="p-5 sm:p-6 pb-4">
-                      <div className="flex items-center justify-between gap-2 text-xs font-bold mb-2">
-                        <span className="uppercase tracking-wider text-[#FF5A00] truncate">
-                          {item.category || 'General'}
-                          {item.subCategory ? ` - ${item.subCategory}` : ''}
-                        </span>
-                        <span className="flex items-center gap-1 text-slate-500 shrink-0 font-medium">
-                          <MapPin size={13} className="text-[#FF5A00]" /> {displayLocation}
-                        </span>
-                      </div>
-
+                    {/* CLEAN TITLE, PRICE & LOCATION */}
+                    <div className="pt-3 space-y-1">
                       <h3
                         onClick={() => navigate(`/product/${itemId}`)}
-                        className="text-lg font-extrabold text-[#0B132B] leading-snug line-clamp-2 min-h-[3.25rem] cursor-pointer group-hover:text-[#FF5A00] transition-colors"
+                        className="text-sm font-bold text-[#0B132B] leading-snug line-clamp-2 min-h-[2.5rem] cursor-pointer group-hover:text-[#FF5A00] transition-colors"
                       >
                         {item.title}
                       </h3>
 
-                      {(specBrand || specRam || specStorage || specColor) && (
-                        <div className="flex flex-wrap gap-1.5 mt-3">
-                          {specBrand && (
-                            <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">
-                              {specBrand}
-                            </span>
-                          )}
-                          {specRam && (
-                            <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">
-                              {specRam} RAM
-                            </span>
-                          )}
-                          {specStorage && (
-                            <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">
-                              {specStorage}
-                            </span>
-                          )}
-                          {specColor && (
-                            <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">
-                              {specColor}
-                            </span>
-                          )}
-                        </div>
-                      )}
+                      <p className="text-base sm:text-lg font-black text-[#0B132B] tracking-tight">
+                        ₦{Number(item.price || 0).toLocaleString('en-NG')}
+                      </p>
+
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                        <span className="flex items-center gap-1 truncate">
+                          <MapPin size={11} className="text-slate-400 shrink-0" />
+                          {displayLocation}
+                        </span>
+                        {!isSolo && (
+                          <span className="inline-flex items-center gap-0.5 text-emerald-700 font-semibold shrink-0">
+                            <ShieldCheck size={12} /> Escrow
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
 
-                  {/* PRICE & ACTION FOOTER */}
-                  <div className="px-5 sm:px-6 pb-6 pt-4 border-t border-slate-100 space-y-3">
-                    <div className="flex items-baseline justify-between">
-                      <div>
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                          Price
-                        </p>
-                        <p className="text-2xl sm:text-3xl font-black text-[#0B132B] tracking-tight">
-                          ₦{Number(item.price || 0).toLocaleString('en-NG')}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Clear Read Full Details Button */}
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/product/${itemId}`)}
-                      className="w-full bg-slate-100 hover:bg-slate-200 text-[#0B132B] font-black py-3 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                    >
-                      <Eye size={15} className="text-[#FF5A00]" /> View Full Product Details
-                    </button>
-
+                  {/* SINGLE COMPACT ACTION ROW */}
+                  <div className="pt-3 mt-2">
                     {isSolo ? (
                       whatsappUrl ? (
                         <a
                           href={whatsappUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3.5 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors shadow-sm"
+                          className="w-full bg-[#0B132B] hover:bg-[#FF5A00] text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
                         >
-                          <MessageSquare size={16} /> Chat Seller on WhatsApp
+                          <MessageSquare size={14} /> WhatsApp Seller
                         </a>
                       ) : (
                         <button
                           type="button"
                           onClick={() => navigate(`/product/${itemId}`)}
-                          className="w-full bg-[#0B132B] hover:bg-slate-800 text-white font-black py-3.5 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-sm"
+                          className="w-full bg-[#F4F5F7] hover:bg-slate-200 text-[#0B132B] font-bold py-2.5 rounded-xl text-xs cursor-pointer transition-colors"
                         >
-                          <MessageSquare size={16} className="text-[#FF5A00]" /> Contact Seller
+                          Shop now
                         </button>
                       )
                     ) : (
-                      <div className="flex gap-2.5">
+                      <div className="flex gap-2">
                         <button
                           type="button"
                           onClick={() => onAddToCart && onAddToCart(item)}
-                          className="px-4 py-3.5 bg-slate-100 hover:bg-slate-200 text-[#0B132B] rounded-xl cursor-pointer transition-colors flex items-center justify-center"
+                          className="px-3 py-2.5 bg-[#F4F5F7] hover:bg-slate-200 text-[#0B132B] rounded-xl cursor-pointer transition-colors flex items-center justify-center"
                           title="Add to Basket"
                         >
-                          <ShoppingCart size={18} />
+                          <ShoppingCart size={15} />
                         </button>
                         <button
                           type="button"
                           onClick={() => onTriggerCheckout && onTriggerCheckout(item)}
-                          className="flex-1 bg-[#FF5A00] hover:bg-[#e05000] text-white font-black py-3.5 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-md shadow-orange-500/20"
+                          className="flex-1 bg-[#FF5A00] hover:bg-[#e05000] text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                         >
-                          <ShieldCheck size={16} /> Buy via Escrow
+                          <ShieldCheck size={14} /> Buy via Escrow
                         </button>
                       </div>
                     )}
@@ -686,4 +537,3 @@ export default function MarketplaceLayout({
     </div>
   );
 }
-

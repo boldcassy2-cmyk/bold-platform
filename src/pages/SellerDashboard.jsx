@@ -21,6 +21,7 @@ export default function SellerDashboard() {
     sponsored: { 3: 3000, 7: 6000, 14: 11000, 30: 20000 }
   };
   const [adModalItem, setAdModalItem] = useState(null);
+  const [perfModalItem, setPerfModalItem] = useState(null);
   const [submittingAd, setSubmittingAd] = useState(false);
   const [adForm, setAdForm] = useState({
     adType: 'ad',
@@ -35,7 +36,7 @@ export default function SellerDashboard() {
     setAdForm({
       adType: defaultType,
       durationDays: 7,
-      targetLocation: item.location || 'All Nigeria',
+      targetLocation: 'All Nigeria',
       senderName: '',
       paymentRef: ''
     });
@@ -120,6 +121,8 @@ export default function SellerDashboard() {
         adPaymentRef: ceoInstant ? 'CEO-BYPASS' : adForm.paymentRef.trim(),
         adRequestedAt: now.toISOString(),
         adRejectionReason: '',
+        adViews: 0,
+        adContactClicks: 0,
         adStatus: ceoInstant ? 'active' : 'pending',
         promoTier: ceoInstant ? (adForm.adType === 'sponsored' ? 'premium' : 'promoted') : 'none',
         isPromoted: ceoInstant,
@@ -521,15 +524,45 @@ export default function SellerDashboard() {
                       ⏳ Ad Pending Review ({item.adDurationDays}d • ₦{Number(item.adAmountNaira || 0).toLocaleString()})
                     </div>
                   )}
-                  {item.adStatus === 'active' && (
-                    <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold">
-                      ✓ Live {item.adType === 'sponsored' ? 'Sponsored' : 'Ad'} (Ends {item.adExpiresAt ? new Date(item.adExpiresAt).toLocaleDateString() : 'Active'})
-                    </div>
-                  )}
+                  {item.adStatus === 'active' && (() => {
+                    const viewsCount = Number(item.adViews || 0);
+                    const clicksCount = Number(item.adContactClicks || 0);
+                    const msLeft = item.adExpiresAt ? new Date(item.adExpiresAt).getTime() - Date.now() : Infinity;
+                    const expiringSoon = msLeft > 0 && msLeft < 24 * 60 * 60 * 1000;
+
+                    return (
+                      <div className="mt-2 space-y-1.5">
+                        <div className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold flex flex-wrap items-center justify-between gap-2">
+                          <span>
+                            ✓ Live {item.adType === 'sponsored' ? 'Sponsored' : 'Ad'} (Ends {item.adExpiresAt ? new Date(item.adExpiresAt).toLocaleDateString() : 'Active'})
+                          </span>
+                          <span className="inline-flex items-center gap-2 bg-[#0B132B] px-2 py-0.5 rounded-md border border-emerald-500/20 text-white">
+                            <span>👁 {viewsCount.toLocaleString()} {viewsCount === 1 ? 'View' : 'Views'}</span>
+                            <span className="text-slate-600">•</span>
+                            <span className="text-[#FF5A00]">💬 {clicksCount.toLocaleString()} {clicksCount === 1 ? 'Click' : 'Clicks'}</span>
+                          </span>
+                        </div>
+                        {expiringSoon && (
+                          <div className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold">
+                            ⏰ Less than 24h left ({viewsCount} views, {clicksCount} buyer clicks) — click "{item.adType === 'sponsored' ? 'Sponsor' : 'Run Ad'}" to extend your boost!
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                   {item.adStatus === 'rejected' && (
                     <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300 text-[11px] font-bold">
                       ✕ Ad Rejected: {item.adRejectionReason || 'Payment/Listing issue'}
                     </div>
+                  )}
+                  {item.adStatus && (
+                    <button
+                      type="button"
+                      onClick={() => setPerfModalItem(item)}
+                      className="w-full mt-2 font-black py-2 rounded-xl text-[11px] uppercase tracking-wider transition-colors border cursor-pointer bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border-sky-500/30 flex items-center justify-center gap-1.5"
+                    >
+                      📊 View Ad Performance
+                    </button>
                   )}
                   <div className="flex gap-2 mt-2">
                     <button
@@ -856,6 +889,115 @@ export default function SellerDashboard() {
           </div>
         </div>
       )}
+      {perfModalItem && (() => {
+        const views = Number(perfModalItem.adViews || 0);
+        const clicks = Number(perfModalItem.adContactClicks || 0);
+        const ctr = views > 0 ? ((clicks / views) * 100).toFixed(1) : '0.0';
+        const expMs = perfModalItem.adExpiresAt ? new Date(perfModalItem.adExpiresAt).getTime() : null;
+        const isExpired = perfModalItem.adStatus === 'active' && expMs && !Number.isNaN(expMs) && expMs <= Date.now();
+        const statusLabel = isExpired ? 'expired' : perfModalItem.adStatus;
+
+        return (
+          <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-[#0D152D] border border-slate-700 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-sky-400">
+                    Bold.ng Ad Analytics
+                  </span>
+                  <h3 className="text-base font-black text-white mt-0.5 line-clamp-2">
+                    {perfModalItem.title}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPerfModalItem(null)}
+                  className="text-slate-400 hover:text-white text-sm font-black px-2 py-1 rounded-lg bg-white/5 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5 text-center">
+                <div className="bg-[#060B19] border border-slate-800 rounded-2xl p-3">
+                  <div className="text-[10px] uppercase font-bold text-slate-400">Ad Views</div>
+                  <div className="text-xl font-black text-white mt-1">{views.toLocaleString()}</div>
+                </div>
+                <div className="bg-[#060B19] border border-slate-800 rounded-2xl p-3">
+                  <div className="text-[10px] uppercase font-bold text-slate-400">Buyer Clicks</div>
+                  <div className="text-xl font-black text-[#FF5A00] mt-1">{clicks.toLocaleString()}</div>
+                </div>
+                <div className="bg-[#060B19] border border-slate-800 rounded-2xl p-3">
+                  <div className="text-[10px] uppercase font-bold text-slate-400">Click Rate</div>
+                  <div className="text-xl font-black text-emerald-400 mt-1">{ctr}%</div>
+                </div>
+              </div>
+
+              <div className="bg-[#060B19] border border-slate-800 rounded-2xl p-3.5 grid grid-cols-2 gap-2.5 text-xs">
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase">Status</span>
+                  <strong className={`uppercase ${
+                    statusLabel === 'active' ? 'text-emerald-400' :
+                    statusLabel === 'pending' ? 'text-amber-300' :
+                    statusLabel === 'expired' ? 'text-slate-300' : 'text-red-400'
+                  }`}>
+                    {statusLabel}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase">Tier & Duration</span>
+                  <strong className="text-white uppercase">
+                    {perfModalItem.adType || 'ad'} ({perfModalItem.adDurationDays || 7} Days)
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase">Amount Paid</span>
+                  <strong className="text-[#FF5A00]">
+                    ₦{Number(perfModalItem.adAmountNaira || 0).toLocaleString()}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase">Target Area</span>
+                  <strong className="text-white">{perfModalItem.adTargetLocation || 'All Nigeria'}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase">Activated</span>
+                  <strong className="text-white">
+                    {perfModalItem.adApprovedAt ? new Date(perfModalItem.adApprovedAt).toLocaleDateString() : 'Pending'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase">Expires</span>
+                  <strong className="text-white">
+                    {perfModalItem.adExpiresAt ? new Date(perfModalItem.adExpiresAt).toLocaleDateString() : 'Pending'}
+                  </strong>
+                </div>
+                <div className="col-span-2 pt-1 border-t border-slate-800">
+                  <span className="text-slate-400 block text-[10px] uppercase">Payment Reference</span>
+                  <strong className="text-slate-200 break-all">{perfModalItem.adPaymentRef || 'N/A'}</strong>
+                </div>
+              </div>
+
+              <div className="flex gap-2">
+                <a
+                  href={`/product/${perfModalItem.id}`}
+                  className="flex-1 text-center bg-[#FF5A00] hover:bg-[#e05000] text-white font-black py-2.5 rounded-xl text-xs uppercase tracking-wider transition-colors"
+                >
+                  Open Live Listing
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPerfModalItem(null)}
+                  className="px-4 bg-white/10 hover:bg-white/15 text-white font-black py-2.5 rounded-xl text-xs uppercase tracking-wider cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {adModalItem && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-[#0F1A38] border border-slate-700 rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl my-8">
@@ -908,17 +1050,65 @@ export default function SellerDashboard() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-400 uppercase mb-1">Target Audience</label>
+                  <label className="block text-[11px] font-bold text-slate-400 uppercase mb-1">
+                    Target Location (State / Country)
+                  </label>
                   <select
                     value={adForm.targetLocation}
                     onChange={(e) => setAdForm(f => ({ ...f, targetLocation: e.target.value }))}
                     className="w-full bg-[#16223F] border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white"
                   >
-                    <option value="All Nigeria">All Nigeria</option>
-                    <option value="Lagos">Lagos Buyers</option>
-                    <option value="Abuja">Abuja Buyers</option>
-                    <option value="Port Harcourt">Port Harcourt Buyers</option>
-                    <option value="Category Buyers">Category-Matched Buyers</option>
+                    <optgroup label="Nationwide Reach">
+                      <option value="All Nigeria">All Nigeria</option>
+                      <option value="Category-Matched Buyers, Nigeria">Category-Matched Buyers (Nigeria)</option>
+                    </optgroup>
+                    <optgroup label="Nigerian States & FCT">
+                      <option value="Abia State, Nigeria">Abia State, Nigeria</option>
+                      <option value="Adamawa State, Nigeria">Adamawa State, Nigeria</option>
+                      <option value="Akwa Ibom State, Nigeria">Akwa Ibom State, Nigeria</option>
+                      <option value="Anambra State, Nigeria">Anambra State, Nigeria</option>
+                      <option value="Bauchi State, Nigeria">Bauchi State, Nigeria</option>
+                      <option value="Bayelsa State, Nigeria">Bayelsa State, Nigeria</option>
+                      <option value="Benue State, Nigeria">Benue State, Nigeria</option>
+                      <option value="Borno State, Nigeria">Borno State, Nigeria</option>
+                      <option value="Cross River State, Nigeria">Cross River State, Nigeria</option>
+                      <option value="Delta State, Nigeria">Delta State, Nigeria</option>
+                      <option value="Ebonyi State, Nigeria">Ebonyi State, Nigeria</option>
+                      <option value="Edo State, Nigeria">Edo State, Nigeria</option>
+                      <option value="Ekiti State, Nigeria">Ekiti State, Nigeria</option>
+                      <option value="Enugu State, Nigeria">Enugu State, Nigeria</option>
+                      <option value="Abuja (FCT), Nigeria">Abuja (FCT), Nigeria</option>
+                      <option value="Gombe State, Nigeria">Gombe State, Nigeria</option>
+                      <option value="Imo State, Nigeria">Imo State, Nigeria</option>
+                      <option value="Jigawa State, Nigeria">Jigawa State, Nigeria</option>
+                      <option value="Kaduna State, Nigeria">Kaduna State, Nigeria</option>
+                      <option value="Kano State, Nigeria">Kano State, Nigeria</option>
+                      <option value="Katsina State, Nigeria">Katsina State, Nigeria</option>
+                      <option value="Kebbi State, Nigeria">Kebbi State, Nigeria</option>
+                      <option value="Kogi State, Nigeria">Kogi State, Nigeria</option>
+                      <option value="Kwara State, Nigeria">Kwara State, Nigeria</option>
+                      <option value="Lagos State, Nigeria">Lagos State, Nigeria</option>
+                      <option value="Nasarawa State, Nigeria">Nasarawa State, Nigeria</option>
+                      <option value="Niger State, Nigeria">Niger State, Nigeria</option>
+                      <option value="Ogun State, Nigeria">Ogun State, Nigeria</option>
+                      <option value="Ondo State, Nigeria">Ondo State, Nigeria</option>
+                      <option value="Osun State, Nigeria">Osun State, Nigeria</option>
+                      <option value="Oyo State, Nigeria">Oyo State, Nigeria</option>
+                      <option value="Plateau State, Nigeria">Plateau State, Nigeria</option>
+                      <option value="Rivers State, Nigeria">Rivers State, Nigeria</option>
+                      <option value="Sokoto State, Nigeria">Sokoto State, Nigeria</option>
+                      <option value="Taraba State, Nigeria">Taraba State, Nigeria</option>
+                      <option value="Yobe State, Nigeria">Yobe State, Nigeria</option>
+                      <option value="Zamfara State, Nigeria">Zamfara State, Nigeria</option>
+                    </optgroup>
+                    <optgroup label="International / Diaspora">
+                      <option value="United Kingdom">United Kingdom</option>
+                      <option value="United States">United States</option>
+                      <option value="Canada">Canada</option>
+                      <option value="Ghana">Ghana</option>
+                      <option value="South Africa">South Africa</option>
+                      <option value="Worldwide">Worldwide</option>
+                    </optgroup>
                   </select>
                 </div>
               </div>

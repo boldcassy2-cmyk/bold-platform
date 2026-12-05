@@ -519,47 +519,31 @@ function AppContent() {
             onExploreDeals={() => setCurrentPage('discover')}
             onListItem={() => setCurrentPage('sell')}
           />
-          <header className="bg-[#16223F]/95 backdrop-blur-md py-3 sm:py-4 px-3.5 sm:px-6 sticky top-0 z-50 shadow-xl border-b-2 border-[#FF6B00]">
-            <div className="max-w-7xl mx-auto flex flex-col gap-3">
-              <div className="flex justify-between items-center w-full gap-2 sm:gap-4">
-                <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                  <div className="hidden sm:flex items-center gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-700/80">
-                    <button
-                      type="button"
-                      onClick={handleGoBack}
-                      aria-label="Go Back"
-                      className="min-w-[34px] min-h-[34px] px-2 flex items-center justify-center text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                    >
-                      Back
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleGoForward}
-                      aria-label="Go Forward"
-                      className="min-w-[34px] min-h-[34px] px-2 flex items-center justify-center text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                    >
-                      Next
-                    </button>
-                  </div>
-
-                  <div className="cursor-pointer" onClick={() => setCurrentPage('home')}>
-                    <BrandLogo sizeClass="w-9 h-9 sm:w-11 sm:h-11" roundedClass="rounded-xl" showWordmark={true} />
-                  </div>
+          <header className="bg-[#0B132B] py-2.5 sm:py-3 px-4 sticky top-0 z-50 border-b border-white/10">
+            <div className="max-w-6xl mx-auto flex flex-col gap-2.5">
+              <div className="flex justify-between items-center w-full gap-3">
+                {/* Brand Logo */}
+                <div className="cursor-pointer shrink-0" onClick={() => setCurrentPage('home')}>
+                  <BrandLogo sizeClass="w-8 h-8 sm:w-9 sm:h-9" roundedClass="rounded-lg" showWordmark={true} />
                 </div>
 
-                <div className="hidden md:flex flex-1 max-w-md mx-3">
-                  <GlobalSearch items={globalItems} />
-                </div>
+                {/* Global Search (Only on secondary pages to avoid duplicate search bars on Home & Marketplace) */}
+                {location.pathname !== '/' && location.pathname !== '/marketplace' && (
+                  <div className="hidden md:flex flex-1 max-w-md mx-3">
+                    <GlobalSearch items={globalItems} />
+                  </div>
+                )}
 
+                {/* Mobile Actions */}
                 <div className="flex items-center gap-2 lg:hidden shrink-0">
                   <button
                     type="button"
                     onClick={() => { setActiveTxPayload(null); setCurrentPage('cart'); }}
-                    className="min-h-[42px] text-xs font-black px-3.5 py-2 rounded-xl bg-[#0B132B] text-white border border-slate-700 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+                    className="min-h-[38px] text-xs font-bold px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-white flex items-center gap-1.5 transition cursor-pointer"
                   >
                     <span>Basket</span>
                     {totalCartCount > 0 && (
-                      <span className="bg-[#FF6B00] text-white text-[10px] font-black px-2 py-0.5 rounded-full">
+                      <span className="bg-[#FF5A00] text-white text-[10px] font-black px-1.5 py-0.5 rounded-full">
                         {totalCartCount}
                       </span>
                     )}
@@ -567,49 +551,57 @@ function AppContent() {
                   <button
                     type="button"
                     onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                    className="min-h-[42px] px-3.5 py-2 bg-[#FF6B00] hover:bg-[#e55f00] rounded-xl flex items-center justify-center text-white text-xs font-black uppercase tracking-wider focus:outline-none active:scale-95 transition cursor-pointer"
+                    className="min-h-[38px] px-3.5 py-1.5 bg-[#FF5A00] hover:bg-[#e05000] rounded-full flex items-center justify-center text-white text-xs font-bold focus:outline-none transition cursor-pointer"
                     aria-label="Toggle Mobile Menu"
                   >
                     {isMobileMenuOpen ? 'Close' : 'Menu'}
                   </button>
                 </div>
 
-                <nav className="hidden lg:flex flex-wrap gap-1.5 xl:gap-2 justify-end items-center">
-                  {HEADER_NAV.map((nav) => (
-                    <button
-                      key={nav.id}
-                      type="button"
-                      onClick={() => { setActiveTxPayload(null); setCurrentPage(nav.id); }}
-                      className={`text-xs font-black px-3 py-2 rounded-xl cursor-pointer transition-colors border-none ${
-                        activeNavId === nav.id || (nav.id === 'seller_dashboard' && location.pathname === '/seller-dashboard')
-                          ? 'bg-[#FF6B00] text-white'
-                          : 'bg-slate-900/75 hover:bg-slate-800 text-slate-200'
-                      }`}
-                    >
-                      {nav.label}
-                    </button>
-                  ))}
+                {/* Desktop Navigation */}
+                <nav className="hidden lg:flex items-center gap-1 xl:gap-1.5">
+                  {HEADER_NAV.map((nav) => {
+                    const isActive =
+                      activeNavId === nav.id ||
+                      (nav.id === 'seller_dashboard' && location.pathname === '/seller-dashboard');
+                    return (
+                      <button
+                        key={nav.id}
+                        type="button"
+                        onClick={() => { setActiveTxPayload(null); setCurrentPage(nav.id); }}
+                        className={`text-xs font-semibold px-3 py-2 rounded-full cursor-pointer transition-colors border-none ${
+                          isActive
+                            ? 'bg-white/15 text-white font-bold'
+                            : 'text-slate-300 hover:text-white hover:bg-white/10'
+                        }`}
+                      >
+                        {nav.label}
+                      </button>
+                    );
+                  })}
 
                   {isCeo && (
                     <button
                       type="button"
                       onClick={() => setCurrentPage('ceo')}
-                      className="text-xs font-black px-3 py-2 rounded-xl border-none cursor-pointer transition-colors bg-amber-500 hover:bg-amber-400 text-slate-950"
+                      className="text-xs font-bold px-3 py-1.5 rounded-full border-none cursor-pointer transition-colors bg-amber-400 hover:bg-amber-300 text-[#0B132B]"
                     >
-                      CEO Portal
+                      CEO
                     </button>
                   )}
 
                   <button
                     type="button"
                     onClick={() => { setActiveTxPayload(null); setCurrentPage('cart'); }}
-                    className={`text-xs font-black px-3.5 py-2 rounded-xl cursor-pointer flex items-center gap-2 transition-colors border-none ${
-                      activeNavId === 'cart' ? 'bg-[#FF6B00] text-white' : 'bg-[#0B132B] hover:bg-slate-900 text-slate-200'
+                    className={`text-xs font-semibold px-3 py-1.5 rounded-full cursor-pointer flex items-center gap-1.5 transition-colors border-none ${
+                      activeNavId === 'cart'
+                        ? 'bg-[#FF5A00] text-white font-bold'
+                        : 'bg-white/10 hover:bg-white/15 text-slate-200'
                     }`}
                   >
                     <span>Basket</span>
                     {totalCartCount > 0 && (
-                      <span className="bg-[#FF6B00] text-white text-[10px] font-black px-2 py-0.5 rounded-full">
+                      <span className="bg-[#FF5A00] text-white text-[10px] font-black px-1.5 py-0.5 rounded-full">
                         {totalCartCount}
                       </span>
                     )}
@@ -619,7 +611,7 @@ function AppContent() {
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="text-xs font-black px-3 py-2 rounded-xl border border-red-500/50 text-red-300 bg-red-950/30 hover:bg-red-900/50 cursor-pointer transition-colors"
+                      className="text-xs font-semibold px-3 py-1.5 rounded-full text-red-300 hover:bg-red-500/20 cursor-pointer transition-colors ml-1"
                     >
                       Log Out
                     </button>
@@ -627,19 +619,19 @@ function AppContent() {
                     <button
                       type="button"
                       onClick={() => setCurrentPage('signup')}
-                      className={`text-xs font-black px-3.5 py-2 rounded-xl border border-slate-700 text-slate-200 bg-slate-900 hover:bg-slate-800 cursor-pointer transition-colors ${
-                        activeNavId === 'signup' ? 'bg-[#FF6B00] text-white border-transparent' : ''
-                      }`}
+                      className="text-xs font-bold px-4 py-1.5 rounded-full bg-[#FF5A00] hover:bg-[#e05000] text-white cursor-pointer transition-colors ml-1"
                     >
-                      Login / Sign Up
+                      Sign In
                     </button>
                   )}
                 </nav>
               </div>
 
-              <div className="md:hidden w-full">
-                <GlobalSearch items={globalItems} />
-              </div>
+              {location.pathname !== '/' && location.pathname !== '/marketplace' && (
+                <div className="md:hidden w-full">
+                  <GlobalSearch items={globalItems} />
+                </div>
+              )}
 
               {isMobileMenuOpen && (
                 <div className="lg:hidden pt-3 pb-1 border-t border-slate-700/70 flex flex-col gap-2">

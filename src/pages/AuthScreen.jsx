@@ -40,6 +40,8 @@ export default function AuthScreen({ initialMode = 'signin', setCurrentPage, onL
     password: '',
     role: 'solo', // Default role selection ('solo' or 'merchant')
     phone: '',
+    sex: '',
+    ageGroup: '',
     whatsapp: '',
     businessName: '',
     storeAddress: ''
@@ -165,6 +167,8 @@ export default function AuthScreen({ initialMode = 'signin', setCurrentPage, onL
           name: formData.name,
           displayName: (formData.role === 'merchant' && formData.businessName.trim()) ? formData.businessName.trim() : formData.name.trim(),
           role: 'solo',
+          sex: formData.sex || '',
+          ageGroup: formData.ageGroup || '',
           requestedRole: formData.role,
           phone: formData.phone.trim(),
           whatsapp: formData.whatsapp.trim(),
@@ -458,6 +462,43 @@ export default function AuthScreen({ initialMode = 'signin', setCurrentPage, onL
                     />
                   </div>
                 )}
+              </div>
+            )}
+
+            {!isLogin && (
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">
+                    Sex <span className="text-slate-500 font-normal">(Optional)</span>
+                  </label>
+                  <select
+                    value={formData.sex}
+                    onChange={(e) => setFormData({ ...formData, sex: e.target.value })}
+                    className="w-full px-3 py-2.5 bg-slate-900/90 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-[#FF5A00]"
+                  >
+                    <option value="">Prefer not to say</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">
+                    Age Group <span className="text-slate-500 font-normal">(Optional)</span>
+                  </label>
+                  <select
+                    value={formData.ageGroup}
+                    onChange={(e) => setFormData({ ...formData, ageGroup: e.target.value })}
+                    className="w-full px-3 py-2.5 bg-slate-900/90 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-[#FF5A00]"
+                  >
+                    <option value="">Prefer not to say</option>
+                    <option value="18-24">18 - 24</option>
+                    <option value="25-34">25 - 34</option>
+                    <option value="35-44">35 - 44</option>
+                    <option value="45-54">45 - 54</option>
+                    <option value="55+">55+</option>
+                  </select>
+                </div>
               </div>
             )}
 

@@ -990,6 +990,33 @@ export default function CeoDashboard({
                         </div>
                       </div>
 
+{/* Audience Demographics Summary */}
+                      {item.adDemo && (
+                        <div className="bg-[#060B19] border border-slate-800/80 rounded-xl p-2.5 text-[11px] space-y-1">
+                          <div className="text-[10px] font-black uppercase tracking-wider text-sky-400">
+                            Audience Breakdown
+                          </div>
+                          <div className="text-slate-300">
+                            <span className="text-slate-500">Locations:</span>{' '}
+                            {Object.entries(item.adDemo.viewLocations || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} (${v})`).join(', ') || 'N/A'}
+                          </div>
+                          <div className="text-slate-300">
+                            <span className="text-slate-500">Engaged:</span>{' '}
+                            {Object.entries(item.adDemo.clickLocations || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} (${v})`).join(', ') || 'None yet'}
+                          </div>
+                          <div className="flex flex-wrap gap-3 text-slate-300">
+                            <span>
+                              <span className="text-slate-500">Sex:</span>{' '}
+                              {Object.entries(item.adDemo.viewSex || {}).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => `${k} (${v})`).join(', ') || 'N/A'}
+                            </span>
+                            <span>
+                              <span className="text-slate-500">Age:</span>{' '}
+                              {Object.entries(item.adDemo.viewAge || {}).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => `${k} (${v})`).join(', ') || 'N/A'}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
                       <div className="grid grid-cols-2 gap-2 text-xs bg-[#0B132B] p-3 rounded-xl border border-slate-800">
                         <div><span className="text-slate-400">Plan:</span> <strong className="text-white uppercase">{item.adType || 'ad'}</strong></div>
                         <div><span className="text-slate-400">Duration:</span> <strong className="text-white">{item.adDurationDays || 7} Days</strong></div>
