@@ -99,7 +99,13 @@ service cloud.firestore {
           isCeo()
         );
 
-      allow update: if isCeo() || (
+      allow update: if isCeo()
+        || (
+          resource.data.get('adStatus', '') == 'active'
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['adViews', 'adContactClicks', 'adDemo'])
+        )
+        || (
         isProductOwner(resource.data)
         && request.resource.data.price is number
         && request.resource.data.price > 0
