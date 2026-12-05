@@ -3,26 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { db } from '../firebase';
 import { collection, onSnapshot } from 'firebase/firestore';
 import {
-  Search,
-  Plus,
-  Flame,
-  Smartphone,
-  Laptop,
-  Car,
-  Home as HomeIcon,
-  Shirt,
-  Sofa,
-  Tv,
-  Sparkles,
-  Wrench,
-  ShieldCheck,
-  Store,
-  HelpCircle,
-  BadgeCheck,
-  Package,
-  MapPin,
-  ChevronDown
-} from 'lucide-react';
+  Search, Plus, Flame, Smartphone, Laptop, Car, Home as HomeIcon, Shirt, Sofa, Tv, Sparkles, Wrench, ShieldCheck, Store, HelpCircle, BadgeCheck, Package, MapPin, ChevronDown, LayoutGrid } from 'lucide-react';
 
 const NIGERIA_LOCATIONS = [
   'All Nigeria',
@@ -40,17 +21,17 @@ const NIGERIA_LOCATIONS = [
 
 const CATEGORIES = [
   { id: 'post', label: 'Post ad', icon: Plus, isPost: true },
-  { id: 'trending', label: 'Trending', icon: Flame, color: 'text-[#FF5A00]', query: '' },
-  { id: 'laptops', label: 'Laptops & Tech', icon: Laptop, color: 'text-[#0B132B]', query: 'Laptops' },
-  { id: 'phones', label: 'Phones & Tablets', icon: Smartphone, color: 'text-sky-600', query: 'Phones' },
+  { id: 'trending', label: 'Trending', icon: Flame, color: 'text-[#FF5A00]', trending: true },
+  { id: 'laptops', label: 'Laptops & Tech', icon: Laptop, color: 'text-[#0B132B]', query: 'Computers' },
+  { id: 'phones', label: 'Phones & Tablets', icon: Smartphone, color: 'text-sky-600', query: 'Phones & Tablets' },
   { id: 'vehicles', label: 'Vehicles', icon: Car, color: 'text-blue-700', query: 'Vehicles' },
-  { id: 'property', label: 'Property', icon: HomeIcon, color: 'text-emerald-700', query: 'Property' },
-  { id: 'fashion', label: 'Fashion', icon: Shirt, color: 'text-rose-600', query: 'Fashion' },
-  { id: 'home', label: 'Home & Furniture', icon: Sofa, color: 'text-amber-700', query: 'Home' },
+  { id: 'property', label: 'Property', icon: HomeIcon, color: 'text-emerald-700', query: 'Real Estate' },
+  { id: 'fashion', label: 'Fashion', icon: Shirt, color: 'text-pink-600', query: 'Fashion' },
+  { id: 'home_furn', label: 'Home & Furniture', icon: Sofa, color: 'text-amber-700', query: 'Home & Furniture' },
   { id: 'electronics', label: 'Electronics', icon: Tv, color: 'text-indigo-700', query: 'Electronics' },
-  { id: 'beauty', label: 'Beauty & Care', icon: Sparkles, color: 'text-pink-600', query: 'Beauty' },
-  { id: 'services', label: 'Services', icon: Wrench, color: 'text-slate-700', query: 'Services' },
-  { id: 'all', label: 'All Categories', icon: Package, color: 'text-[#0B132B]', query: '' }
+  { id: 'beauty', label: 'Beauty & Care', icon: Sparkles, color: 'text-rose-600', query: 'Health & Beauty' },
+  { id: 'services', label: 'Services', icon: Wrench, color: 'text-slate-700', query: 'Services & Jobs' },
+  { id: 'all', label: 'All Categories', icon: LayoutGrid, color: 'text-[#FF5A00]', query: 'ALL' },
 ];
 
 export default function Home() {
@@ -121,10 +102,14 @@ export default function Home() {
 
   const handleCategoryClick = (cat) => {
     if (cat.isPost) {
-      navigate('/signup');
+      navigate('/addproduct');
       return;
     }
-    if (cat.query) {
+    if (cat.trending) {
+      navigate('/marketplace?trending=1');
+      return;
+    }
+    if (cat.query && cat.query !== 'ALL') {
       navigate(`/marketplace?category=${encodeURIComponent(cat.query)}`);
     } else {
       navigate('/marketplace');

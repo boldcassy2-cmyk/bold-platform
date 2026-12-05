@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useMemo , useEffect } from 'react';
+import { useNavigate , useSearchParams } from 'react-router-dom';
 import {
   Search,
   MapPin,
@@ -97,6 +97,21 @@ export default function MarketplaceLayout({
   const [selectedLocation, setSelectedLocation] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [showAllMobileCats, setShowAllMobileCats] = useState(false);
+  const [searchParams] = useSearchParams();
+  const [isTrendingMode, setIsTrendingMode] = useState(false);
+
+  useEffect(() => {
+    const qParam = searchParams.get('q') || '';
+    const catParam = searchParams.get('category') || 'All';
+    const locParam = searchParams.get('location') || 'All';
+    const trendingParam = searchParams.get('trending') === '1';
+
+    setSearchQuery(qParam);
+    setSelectedCategory(catParam || 'All');
+    setSelectedSubCategory('All');
+    setSelectedLocation(locParam || 'All');
+    setIsTrendingMode(trendingParam);
+  }, [searchParams]);
 
   const counts = useMemo(() => {
     const soloCount = items.filter((item) => item.sellerType === 'solo').length;
