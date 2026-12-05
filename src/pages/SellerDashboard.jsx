@@ -972,6 +972,57 @@ export default function SellerDashboard() {
                     {perfModalItem.adExpiresAt ? new Date(perfModalItem.adExpiresAt).toLocaleDateString() : 'Pending'}
                   </strong>
                 </div>
+                <div className="col-span-2 pt-2 border-t border-slate-800 space-y-2">
+                  {(() => {
+                    const totalAmt = Number(perfModalItem.adAmountNaira || 0);
+                    const totalDays = Math.max(1, Number(perfModalItem.adDurationDays || 7));
+                    const dailyRate = Math.round(totalAmt / totalDays);
+                    const dayMs = 24 * 60 * 60 * 1000;
+                    const msRem = perfModalItem.adExpiresAt ? Math.max(0, new Date(perfModalItem.adExpiresAt).getTime() - Date.now()) : totalDays * dayMs;
+                    const remDays = perfModalItem.adStatus === 'pending' ? totalDays : Math.min(totalDays, Math.ceil(msRem / dayMs));
+                    const usedDays = Math.max(0, totalDays - remDays);
+                    const usedAmt = remDays === 0 ? totalAmt : Math.min(totalAmt, Math.round((usedDays / totalDays) * totalAmt));
+                    const remAmt = Math.max(0, totalAmt - usedAmt);
+                    const externalReachAmt = Math.round(totalAmt * 0.7);
+                    const platformFeeAmt = Math.max(0, totalAmt - externalReachAmt);
+                    const pct = Math.min(100, Math.round((usedDays / totalDays) * 100));
+                    return (
+                      <div className="bg-[#0B132B] border border-slate-800 rounded-xl p-3 space-y-2">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="text-slate-400 font-bold uppercase">Promo Budget Usage</span>
+                          <span className="text-[#FF5A00] font-black">&#8358;{dailyRate.toLocaleString()}/day</span>
+                        </div>
+                        <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                          <div className="h-full bg-[#FF5A00] rounded-full transition-all" style={{ width: `${pct}%` }} />
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 text-[11px] pt-1">
+                          <div>
+                            <span className="text-slate-400 block text-[10px]">Used ({usedDays}/{totalDays}d)</span>
+                            <strong className="text-emerald-400">&#8358;{usedAmt.toLocaleString()}</strong>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 block text-[10px]">Remaining ({remDays}d)</span>
+                            <strong className="text-white">&#8358;{remAmt.toLocaleString()}</strong>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-slate-400 block text-[10px]">Progress</span>
+                            <strong className="text-amber-300">{pct}%</strong>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-[11px] pt-2 border-t border-slate-800/80">
+                          <div>
+                            <span className="text-slate-400 block text-[10px]">External Reach (70%)</span>
+                            <strong className="text-sky-300">&#8358;{externalReachAmt.toLocaleString()}</strong>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-slate-400 block text-[10px]">Bold.ng Fee (30%)</span>
+                            <strong className="text-amber-300">&#8358;{platformFeeAmt.toLocaleString()}</strong>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
                 <div className="col-span-2 pt-1 border-t border-slate-800">
                   <span className="text-slate-400 block text-[10px] uppercase">Payment Reference</span>
                   <strong className="text-slate-200 break-all">{perfModalItem.adPaymentRef || 'N/A'}</strong>
