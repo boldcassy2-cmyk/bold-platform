@@ -120,7 +120,7 @@ function AppContent() {
       'escrow-checkout': '/escrow-checkout',
       'cart': '/cart',
       'footer-about': '/info/about',
-      'footer-terms': '/info/terms',
+      'footer-terms': '/terms',
       'footer-privacy': '/info/privacy',
       'academy': '/info/academy',
       'footer-academy': '/info/academy',

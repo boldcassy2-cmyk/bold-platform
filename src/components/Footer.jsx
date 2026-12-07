@@ -44,6 +44,11 @@ export default function Footer({ setCurrentPage }) {
                   Policies & Trust
                 </button>
               </li>
+              <li>
+                <button onClick={() => setCurrentPage('footer-terms')} className="hover:text-[#FF5A00] transition text-left cursor-pointer">
+                  Terms of Service &amp; Escrow
+                </button>
+              </li>
             </ul>
           </div>
 
