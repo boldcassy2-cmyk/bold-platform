@@ -36,6 +36,7 @@ const AdminActivityMonitor = lazy(() => import('./pages/AdminActivityMonitor'));
 const BuyerSellerChat = lazy(() => import('./pages/market/BuyerSellerChat'));
 const ProductDetails = lazy(() => import('./pages/ProductDetails'));
 const InfoPage = lazy(() => import('./pages/InfoPage'));
+const Terms = lazy(() => import('./pages/Terms'));
 
 const PRIMARY_DOMAIN = 'https://thebold.com.ng';
 
@@ -701,6 +702,7 @@ function AppContent() {
               <Route path="/product/:id" element={<ProductDetails items={globalItems} onAddToCart={handleAddToCart} onTriggerCheckout={handleTriggerCheckout} currentUser={currentUser} />} />
               <Route path="/cart" element={<CartSummaryPage cartItems={cartItems} setCartItems={setCartItems} setCurrentPage={setCurrentPage} setTransactions={setGlobalTransactions} onProceedToEscrow={() => { logAppActivity(currentUser, 'PROCEED_CART_TO_CHECKOUT', { itemsCount: cartItems.length }); setActiveTxPayload(null); setCurrentPage('escrow-checkout'); }} />} />
               <Route path="/info/:slug" element={<InfoPage setCurrentPage={setCurrentPage} />} />
+              <Route path="/terms" element={<Terms />} />
 
               {/* PROTECTED ACCOUNT & SELLER ROUTES (LOGIN REQUIRED) */}
               <Route
