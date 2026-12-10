@@ -16,7 +16,14 @@
       name="keywords"
       content="Bold.ng, Nigeria online marketplace, escrow shopping Nigeria, buy and sell Lagos, verified merchants Nigeria, classifieds Nigeria"
     />
-    <link rel="canonical" href="https://thebold.com.ng/" />
+    <script>
+      (function () {
+        var link = document.createElement('link');
+        link.rel = 'canonical';
+        link.href = 'https://thebold.com.ng' + window.location.pathname;
+        document.head.appendChild(link);
+      })();
+    </script>
 
     <!-- Open Graph (WhatsApp, Facebook, LinkedIn) -->
     <meta property="og:type" content="website" />
@@ -54,7 +61,6 @@
 
     <!-- Paystack Inline JS SDK -->
     <script src="https://js.paystack.co/v1/inline.js"></script>
-    <script src="https://js.paystack.co/v2/inline.js"></script>
   </head>
   <body>
     <div id="root"></div>
