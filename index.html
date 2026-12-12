@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -61,7 +61,21 @@
 
     <!-- Paystack Inline JS SDK -->
     <script src="https://js.paystack.co/v1/inline.js"></script>
-  </head>
+  <!-- Meta Pixel Code -->
+<script>
+!function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '228278456399910');
+fbq('track', 'PageView');
+</script>
+<!-- End Meta Pixel Code -->
+</head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
