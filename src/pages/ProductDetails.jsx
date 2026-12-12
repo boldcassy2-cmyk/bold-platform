@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+﻿import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { doc, getDoc, updateDoc, increment } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -38,6 +38,19 @@ export default function ProductDetails({
   const [copied, setCopied] = useState(false);
   const [activeMediaIndex, setActiveMediaIndex] = useState(0);
   const [sellerContact, setSellerContact] = useState({ whatsapp: '', phone: '' });
+
+  useEffect(() => {
+    if (window.fbq && (product?.id || product?.docId)) {
+      const productId = String(product.id || product.docId);
+      window.fbq('track', 'ViewContent', {
+        content_ids: [productId],
+        content_type: 'product',
+        content_name: product.title || product.name || '',
+        value: Number(String(product.price ?? 0).replace(/[^0-9.]/g, '')) || 0,
+        currency: 'NGN',
+      });
+    }
+  }, [product?.id, product?.docId]);
 
   useEffect(() => {
     setQuantity(1);
@@ -249,7 +262,7 @@ export default function ProductDetails({
 
     const prodId = product.id || product.docId;
     const priceNum = Number(product.price || 0);
-    const formattedPrice = `₦${priceNum.toLocaleString('en-NG')}`;
+    const formattedPrice = `â‚¦${priceNum.toLocaleString('en-NG')}`;
     const loc = product.location || product.adTargetLocation || 'Nigeria';
     const canonicalUrl = `https://thebold.com.ng/product/${prodId}`;
     const coverImg =
@@ -258,7 +271,7 @@ export default function ProductDetails({
       (product.img?.startsWith('http') ? product.img : 'https://thebold.com.ng/bold-hq.jpg');
 
     const prevTitle = document.title;
-    document.title = `${product.title} – ${formattedPrice} in ${loc} | Bold.ng`;
+    document.title = `${product.title} â€“ ${formattedPrice} in ${loc} | Bold.ng`;
 
     const descText = (
       product.description ||
@@ -329,7 +342,7 @@ export default function ProductDetails({
     ldScript.textContent = JSON.stringify(jsonLd);
 
     return () => {
-      document.title = prevTitle || 'Bold.ng – Buy & Sell Safely in Nigeria';
+      document.title = prevTitle || 'Bold.ng â€“ Buy & Sell Safely in Nigeria';
       if (metaDesc && prevDesc) metaDesc.setAttribute('content', prevDesc);
       if (canonicalLink && prevCanonical) canonicalLink.setAttribute('href', prevCanonical);
       const existingScript = document.getElementById(scriptId);
@@ -433,7 +446,7 @@ export default function ProductDetails({
     return base;
   })();
 
-  const shareText = `Check out "${product.title}" for ₦${Number(product.price || 0).toLocaleString('en-NG')} on Bold.ng`;
+  const shareText = `Check out "${product.title}" for â‚¦${Number(product.price || 0).toLocaleString('en-NG')} on Bold.ng`;
 
   const handleCopyLink = async () => {
     try {
@@ -666,7 +679,7 @@ export default function ProductDetails({
 
               <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-4">
                 <p className="text-3xl font-black text-[#0B132B] tracking-tight">
-                  ₦{Number(product.price || 0).toLocaleString('en-NG')}
+                  â‚¦{Number(product.price || 0).toLocaleString('en-NG')}
                 </p>
 
                 {!isSolo && (
@@ -905,7 +918,7 @@ export default function ProductDetails({
                       </h3>
                       <div>
                         <p className="text-sm sm:text-base font-black text-[#FF5A00]">
-                          ₦{Number(ad.price || 0).toLocaleString('en-NG')}
+                          â‚¦{Number(ad.price || 0).toLocaleString('en-NG')}
                         </p>
                         {(ad.location || ad.adTargetLocation) && (
                           <p className="text-[11px] text-slate-500 truncate mt-0.5">
@@ -952,7 +965,7 @@ export default function ProductDetails({
                         {rel.title}
                       </h3>
                       <p className="text-lg font-black text-[#FF5A00]">
-                        ₦{Number(rel.price || 0).toLocaleString('en-NG')}
+                        â‚¦{Number(rel.price || 0).toLocaleString('en-NG')}
                       </p>
                     </div>
                   </div>
@@ -965,3 +978,4 @@ export default function ProductDetails({
     </div>
   );
 }
+
