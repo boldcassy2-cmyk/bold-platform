@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { db, auth } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
-import { collection, query, where, getDocs, deleteDoc, doc, updateDoc, setDoc, getDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, deleteDoc, doc, updateDoc, setDoc, getDoc, onSnapshot } from 'firebase/firestore';
 import { Package, Trash2, Edit3, MessageSquare, Phone, MapPin, Store, Save, CheckCircle2, X, ShieldCheck, Lock , Copy, ExternalLink } from 'lucide-react';
 import MerchantBankVerification from '../components/MerchantBankVerification';
 
@@ -11,6 +11,20 @@ export default function SellerDashboard() {
   const [activeTab, setActiveTab] = useState('inventory'); // 'inventory' or 'settings'
   const [currentUser, setCurrentUser] = useState(auth.currentUser);
   const [copiedStoreLink, setCopiedStoreLink] = useState(false);
+  const [merchantOrders, setMerchantOrders] = useState([]);
+
+  useEffect(() => {
+    if (!currentUser?.uid) return;
+    const q = query(collection(db, 'transactions'), where('merchantId', '==', currentUser.uid));
+    const unsub = onSnapshot(q, (snap) => {
+      const rows = snap.docs.map((d) => ({ docId: d.id, ...d.data() }));
+      rows.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      setMerchantOrders(rows);
+    }, (err) => {
+      console.error('Error loading merchant orders:', err);
+    });
+    return () => unsub();
+  }, [currentUser?.uid]);
 
   const getMyStoreUrl = () => {
     const isMerchant = listings.some((item) => item.sellerType === 'merchant' || Boolean(item.merchantId));
@@ -508,6 +522,15 @@ export default function SellerDashboard() {
               }`}
             >
               ?? My Inventory ({listings.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('orders')}
+              className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                activeTab === 'orders' ? 'bg-[#FF5A00] text-white shadow-lg' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Incoming Orders ({merchantOrders.length})
             </button>
             <button
               onClick={() => setActiveTab('settings')}
