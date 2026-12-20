@@ -6,6 +6,14 @@ import { ShieldCheck, Lock, ArrowLeft, Package, Sparkles } from 'lucide-react';
 export default function EscrowCheckout({ cartItems = [], onCancel, onConfirmPayment, onNavigate }) {
   const [currentUser, setCurrentUser] = useState(auth?.currentUser);
   const [loading, setLoading] = useState(false);
+  const [delivery, setDelivery] = useState({
+    fullName: auth?.currentUser?.displayName || '',
+    phone: '',
+    state: 'Lagos',
+    city: '',
+    address: '',
+    note: ''
+  });
 
   // Listen to Firebase auth state changes to avoid null race-conditions on mount
   useEffect(() => {
@@ -37,6 +45,10 @@ export default function EscrowCheckout({ cartItems = [], onCancel, onConfirmPaym
   }, 0);
 
   const handlePaystackPayment = () => {
+    if (!delivery.fullName.trim() || !delivery.phone.trim() || !delivery.city.trim() || !delivery.address.trim()) {
+      alert('Please fill in your full name, active phone/WhatsApp number, city/LGA, and street address before paying.');
+      return;
+    }
     const publicKey = "pk_live_0c84f6825e054064023e208a41e1f3ad34cf0f2d";
     const amountInKobo = Math.round(totalAmountInNaira * 100);
 
@@ -87,6 +99,14 @@ export default function EscrowCheckout({ cartItems = [], onCancel, onConfirmPaym
               status: 'In Escrow Vault',
               date: new Date().toISOString().split('T')[0],
               hub: activeItems[0]?.location || 'Lagos Hub',
+              deliveryDetails: {
+                fullName: delivery.fullName.trim(),
+                phone: delivery.phone.trim(),
+                state: delivery.state.trim(),
+                city: delivery.city.trim(),
+                address: delivery.address.trim(),
+                note: delivery.note.trim()
+              },
               items: activeItems
             });
           }
@@ -176,6 +196,81 @@ export default function EscrowCheckout({ cartItems = [], onCancel, onConfirmPaym
         </div>
 
         {/* Action Button */}
+        {/* Buyer Delivery & Dispatch Contact Form */}
+        <div className="bg-white/[0.02] border border-white/10 rounded-2xl p-5 space-y-4 text-left">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-black text-white uppercase tracking-wider">
+              Delivery Address &amp; Dispatch Contact
+            </h3>
+            <span className="text-[10px] font-bold text-[#FF5A00] uppercase">Required</span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-400 mb-1">Recipient Full Name *</label>
+              <input
+                type="text"
+                value={delivery.fullName}
+                onChange={(e) => setDelivery({ ...delivery, fullName: e.target.value })}
+                placeholder="e.g. Chinedu Okafor"
+                className="w-full rounded-xl bg-[#060B19] border border-white/10 px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#FF5A00]"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-400 mb-1">Active Phone / WhatsApp *</label>
+              <input
+                type="tel"
+                value={delivery.phone}
+                onChange={(e) => setDelivery({ ...delivery, phone: e.target.value })}
+                placeholder="e.g. 0803 123 4567"
+                className="w-full rounded-xl bg-[#060B19] border border-white/10 px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#FF5A00]"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-400 mb-1">State *</label>
+              <input
+                type="text"
+                value={delivery.state}
+                onChange={(e) => setDelivery({ ...delivery, state: e.target.value })}
+                placeholder="e.g. Lagos, Abuja, Rivers, Niger"
+                className="w-full rounded-xl bg-[#060B19] border border-white/10 px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#FF5A00]"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-400 mb-1">City / LGA *</label>
+              <input
+                type="text"
+                value={delivery.city}
+                onChange={(e) => setDelivery({ ...delivery, city: e.target.value })}
+                placeholder="e.g. Ikeja, Agege, Wuse II"
+                className="w-full rounded-xl bg-[#060B19] border border-white/10 px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#FF5A00]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold text-slate-400 mb-1">Street Address &amp; Nearest Bus Stop / Landmark *</label>
+            <input
+              type="text"
+              value={delivery.address}
+              onChange={(e) => setDelivery({ ...delivery, address: e.target.value })}
+              placeholder="House number, street name, nearest bus stop or landmark"
+              className="w-full rounded-xl bg-[#060B19] border border-white/10 px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#FF5A00]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold text-slate-400 mb-1">Delivery Note (Optional)</label>
+            <input
+              type="text"
+              value={delivery.note}
+              onChange={(e) => setDelivery({ ...delivery, note: e.target.value })}
+              placeholder="e.g. Call 30 mins before arrival"
+              className="w-full rounded-xl bg-[#060B19] border border-white/10 px-3 py-2.5 text-xs text-white focus:outline-none focus:border-[#FF5A00]"
+            />
+          </div>
+        </div>
+
         <button
           type="button"
           onClick={handlePaystackPayment}

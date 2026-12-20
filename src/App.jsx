@@ -842,6 +842,7 @@ function AppContent() {
                       merchantNetPayout,
                       payoutStatus: 'Held in Escrow',
                       status: 'In Escrow Vault',
+                      deliveryDetails: paymentData?.deliveryDetails || null,
                       date: new Date().toISOString().split('T')[0],
                       hub: firstItem.location || 'Lagos Hub',
                       type: firstItem.category || 'General Commerce',
