@@ -137,6 +137,14 @@ export default function EscrowDashboard({ transactions = [], onNavigate }) {
                           )}
                         </div>
                       )}
+                      {tx.shippingInfo && (
+                        <div className="mt-2 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-300">
+                          <span className="font-bold uppercase text-[10px] tracking-wider text-emerald-400">
+                            Dispatch / Waybill:
+                          </span>{' '}
+                          <span className="font-mono">{tx.shippingInfo}</span>
+                        </div>
+                      )}
                 </div>
                 <div className="text-right">
                   {(() => {

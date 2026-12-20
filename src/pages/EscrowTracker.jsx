@@ -134,6 +134,40 @@ export default function EscrowTracker({ transactions = [], onUpdateStatus, onNav
                     <h3 className="font-bold text-sm text-white mt-1">
                       {tx.title || tx.productName}
                     </h3>
+                      {tx.deliveryDetails && (
+                        <div className="mt-2 p-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-[11px] text-slate-300 space-y-0.5">
+                          <p className="font-bold text-[#FF5A00] uppercase text-[10px] tracking-wider">
+                            Delivery &amp; Dispatch Details
+                          </p>
+                          <p>
+                            <span className="text-slate-400">Recipient:</span>{' '}
+                            <span className="text-white font-semibold">{tx.deliveryDetails.fullName}</span>
+                            {tx.deliveryDetails.phone && (
+                              <>
+                                {' '}&middot;{' '}
+                                <a href={`tel:${tx.deliveryDetails.phone}`} className="text-emerald-400 hover:underline font-mono">
+                                  {tx.deliveryDetails.phone}
+                                </a>
+                              </>
+                            )}
+                          </p>
+                          <p>
+                            <span className="text-slate-400">Address:</span>{' '}
+                            {tx.deliveryDetails.address}, {tx.deliveryDetails.city}, {tx.deliveryDetails.state}
+                          </p>
+                          {tx.deliveryDetails.note && (
+                            <p className="text-slate-400 italic">Note: {tx.deliveryDetails.note}</p>
+                          )}
+                        </div>
+                      )}
+                      {tx.shippingInfo && (
+                        <div className="mt-2 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-300">
+                          <span className="font-bold uppercase text-[10px] tracking-wider text-emerald-400">
+                            Dispatch / Waybill:
+                          </span>{' '}
+                          <span className="font-mono">{tx.shippingInfo}</span>
+                        </div>
+                      )}
                     <p className="text-xs text-slate-400 font-mono mt-0.5">
                       Amount:{' '}
                       <span className="text-white font-bold">
