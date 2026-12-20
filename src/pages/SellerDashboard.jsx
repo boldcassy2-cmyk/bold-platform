@@ -13,6 +13,7 @@ export default function SellerDashboard() {
   const [copiedStoreLink, setCopiedStoreLink] = useState(false);
   const [merchantOrders, setMerchantOrders] = useState([]);
   const [shippingId, setShippingId] = useState(null);
+  const [shippingNotes, setShippingNotes] = useState({});
 
   const handleMarkAsShipped = async (tx) => {
     const targetDocId = tx.docId || tx.id;
@@ -23,6 +24,7 @@ export default function SellerDashboard() {
     try {
       await updateDoc(doc(db, 'transactions', targetDocId), {
         status: 'Shipped',
+        shippingInfo: (shippingNotes[targetDocId] || '').trim(),
         updatedAt: new Date().toISOString()
       });
     } catch (err) {
@@ -686,6 +688,108 @@ export default function SellerDashboard() {
         )}
 
         {/* TAB 2: CONTACT SETTINGS (Public Contact + Locked Private KYC + Escrow Bank) */}
+        {/* TAB: INCOMING MERCHANT ORDERS */}
+        {activeTab === 'orders' && (
+          <div className="bg-[#0D152D] border border-white/[0.05] rounded-[2rem] p-6 sm:p-8 shadow-2xl space-y-4">
+            <h2 className="text-xl font-black text-white flex items-center gap-2">
+              <Package className="text-[#FF5A00]" size={22} /> Incoming Escrow Orders ({merchantOrders.length})
+            </h2>
+            {merchantOrders.length === 0 ? (
+              <div className="text-center py-14 text-slate-400 text-sm">
+                No escrow orders yet. Once a buyer pays, their delivery address and phone number will appear here.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {merchantOrders.map((tx) => (
+                  <div
+                    key={tx.docId || tx.id}
+                    className="p-5 bg-white/[0.02] border border-white/[0.06] rounded-2xl space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs text-[#FF5A00] font-bold bg-[#FF5A00]/10 px-2.5 py-0.5 rounded-md border border-[#FF5A00]/20">
+                          {tx.id || tx.txRef || tx.docId}
+                        </span>
+                        <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full border bg-amber-500/20 text-amber-400 border-amber-500/30">
+                          {tx.status || 'In Escrow Vault'}
+                        </span>
+                      </div>
+                      <span className="font-mono text-sm font-black text-emerald-400">
+                        ₦{Number(tx.amount || tx.price || 0).toLocaleString('en-NG')}
+                      </span>
+                    </div>
+
+                    <h3 className="font-bold text-sm text-white">{tx.title || tx.productName}</h3>
+
+                    {tx.deliveryDetails ? (
+                      <div className="mt-2 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-slate-300 space-y-1">
+                        <p className="font-bold text-[#FF5A00] uppercase text-[10px] tracking-wider">
+                          Buyer Delivery &amp; Dispatch Details
+                        </p>
+                        <p>
+                          <span className="text-slate-400">Recipient:</span>{' '}
+                          <span className="text-white font-semibold">{tx.deliveryDetails.fullName}</span>
+                          {tx.deliveryDetails.phone && (
+                            <>
+                              {' '}&middot;{' '}
+                              <a href={`tel:${tx.deliveryDetails.phone}`} className="text-emerald-400 hover:underline font-mono">
+                                {tx.deliveryDetails.phone}
+                              </a>
+                            </>
+                          )}
+                        </p>
+                        <p>
+                          <span className="text-slate-400">Address:</span>{' '}
+                          {tx.deliveryDetails.address}, {tx.deliveryDetails.city}, {tx.deliveryDetails.state}
+                        </p>
+                        {tx.deliveryDetails.note && (
+                          <p className="text-slate-400 italic">Note: {tx.deliveryDetails.note}</p>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-500 italic">No delivery address attached to this older order.</p>
+                    )}
+
+                    {tx.shippingInfo && (
+                      <div className="mt-2 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-300">
+                        <span className="font-bold uppercase text-[10px] tracking-wider text-emerald-400">
+                          Dispatch / Waybill:
+                        </span>{' '}
+                        <span className="font-mono">{tx.shippingInfo}</span>
+                      </div>
+                    )}
+
+                    {(!tx.status || tx.status === 'In Escrow Vault') && (
+                      <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <input
+                          type="text"
+                          value={shippingNotes[tx.docId || tx.id] || ''}
+                          onChange={(e) =>
+                            setShippingNotes((prev) => ({
+                              ...prev,
+                              [tx.docId || tx.id]: e.target.value
+                            }))
+                          }
+                          placeholder="Optional: Waybill # or Dispatch Rider Phone"
+                          className="flex-1 rounded-xl bg-[#060B19] border border-white/10 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5A00]"
+                        />
+                        <button
+                          type="button"
+                          disabled={shippingId === (tx.docId || tx.id)}
+                          onClick={() => handleMarkAsShipped(tx)}
+                          className="px-4 py-2 bg-[#FF5A00] hover:bg-[#e05000] text-white text-xs font-black rounded-xl cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
+                        >
+                          {shippingId === (tx.docId || tx.id) ? 'Updating...' : 'Mark as Shipped'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {activeTab === 'settings' && (
           <div className="max-w-2xl mx-auto space-y-6">
             <div className="bg-[#0D152D] p-8 rounded-[2rem] border border-white/[0.04] shadow-2xl">
