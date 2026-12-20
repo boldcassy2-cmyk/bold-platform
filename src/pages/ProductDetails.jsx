@@ -1,3 +1,4 @@
+import { formatConditionLabel } from '../data/subcategorySpecs';
 ﻿import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { doc, getDoc, updateDoc, increment } from 'firebase/firestore';
@@ -520,12 +521,7 @@ export default function ProductDetails({
   ].filter((spec) => spec.value && String(spec.value).trim() !== '');
 
   const conditionLabel =
-    {
-      brand_new: 'Brand New',
-      uk_used: 'UK Used',
-      nigerian_used: 'Nigerian Used',
-      refurbished: 'Refurbished'
-    }[product.condition] || product.condition;
+    formatConditionLabel(product.condition);
 
   return (
     <div className="min-h-screen bg-white text-[#0B132B] pb-16">
@@ -678,9 +674,21 @@ export default function ProductDetails({
               </h1>
 
               <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-4">
-                <p className="text-3xl font-black text-[#0B132B] tracking-tight">
-                  â‚¦{Number(product.price || 0).toLocaleString('en-NG')}
-                </p>
+                <div className="flex flex-wrap items-baseline gap-2.5">
+               <p className="text-3xl font-black text-[#0B132B] tracking-tight">
+                 &#8358;{Number(product.price || 0).toLocaleString('en-NG')}
+               </p>
+               {Number(product.originalPrice || 0) > Number(product.price || 0) && (
+                 <>
+                   <span className="text-base font-semibold text-slate-400 line-through">
+                     &#8358;{Number(product.originalPrice).toLocaleString('en-NG')}
+                   </span>
+                   <span className="rounded-full bg-[#FF5A00]/10 px-2.5 py-0.5 text-xs font-black text-[#FF5A00]">
+                     -{Math.round(((Number(product.originalPrice) - Number(product.price)) / Number(product.originalPrice)) * 100)}% OFF
+                   </span>
+                 </>
+               )}
+             </div>
 
                 {!isSolo && (
                   <div className="flex items-center gap-2 bg-[#F4F5F7] rounded-xl p-1">

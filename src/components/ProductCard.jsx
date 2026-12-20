@@ -1,3 +1,5 @@
+import { isActivelySponsored } from "../utils/sortSponsoredProducts";
+import { formatConditionLabel } from "../data/subcategorySpecs";
 import React from "react";
 import { Link } from "react-router-dom";
 
@@ -7,6 +9,7 @@ export default function ProductCard({ product }) {
     name,
     title,
     price,
+    originalPrice,
     image,
     images,
     condition,
@@ -14,21 +17,28 @@ export default function ProductCard({ product }) {
     ram,
     storage,
     location,
-    sellerType, // e.g., "merchant" | "solo"
+    sellerType,
     isVerified,
   } = product;
 
   const displayTitle = title || name || "Untitled Product";
   const displayImage = image || (Array.isArray(images) && images[0]) || "/bold-hq.jpg";
-  const formattedPrice = Number(price || 0).toLocaleString("en-NG");
+  const currentPrice = Number(price || 0);
+  const oldPrice = Number(originalPrice || 0);
+  const hasDiscount = oldPrice > currentPrice && currentPrice > 0;
+  const discountPct = hasDiscount ? Math.round(((oldPrice - currentPrice) / oldPrice) * 100) : 0;
+
+  const formattedPrice = currentPrice.toLocaleString("en-NG");
+  const formattedOldPrice = oldPrice.toLocaleString("en-NG");
   const isMerchant = sellerType === "merchant" || isVerified;
+  const conditionLabel = formatConditionLabel(condition);
 
   return (
-    <div className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#FF6B00]/40 hover:shadow-xl">
-      {/* Large, Bright Product Image Stage */}
+    <div className="group flex flex-col overflow-hidden rounded-xl sm:rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-[#FF5A00]/40 hover:shadow-lg">
+      {/* Product Image Stage */}
       <Link
         to={`/product/${id}`}
-        className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100"
+        className="relative aspect-square sm:aspect-[4/3] w-full overflow-hidden bg-slate-100"
       >
         <img
           src={displayImage}
@@ -37,55 +47,66 @@ export default function ProductCard({ product }) {
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
 
-        {/* Top-Left Trust Badge */}
-        <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+        {/* Top-Left Trust / Sponsored Badges */}
+        <div className="absolute left-1.5 top-1.5 sm:left-2.5 sm:top-2.5 flex flex-wrap gap-1">
+          {isActivelySponsored(product) && (
+            <span className="rounded-md sm:rounded-full bg-[#FF5A00] px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[10px] font-black uppercase tracking-wide text-white shadow-sm">
+              Ad
+            </span>
+          )}
           {isMerchant ? (
-            <span className="rounded-full bg-[#0B132B]/90 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white backdrop-blur-sm">
-              Escrow Protected
+            <span className="rounded-md sm:rounded-full bg-[#0B132B]/90 px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[10px] font-bold uppercase tracking-wide text-white backdrop-blur-sm">
+              Escrow
             </span>
           ) : (
-            <span className="rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-[#0B132B] shadow-sm">
-              {product.sellerName || 'Bold.ng Store'}
+            <span className="hidden sm:inline-block rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#0B132B] shadow-sm">
+              {product.sellerName || "Direct"}
             </span>
           )}
         </div>
 
-        {/* Top-Right Condition Pill */}
-        {condition && (
-          <span className="absolute right-3 top-3 rounded-full bg-[#FF6B00] px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
-            {condition}
+        {/* Top-Right Discount or Condition Pill */}
+        {hasDiscount ? (
+          <span className="absolute right-1.5 top-1.5 sm:right-2.5 sm:top-2.5 rounded-md sm:rounded-full bg-[#FF5A00] px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-black text-white shadow-sm">
+            -{discountPct}%
           </span>
+        ) : (
+          conditionLabel && (
+            <span className="hidden sm:inline-block absolute right-2.5 top-2.5 rounded-full bg-[#0B132B]/80 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-sm">
+              {conditionLabel}
+            </span>
+          )
         )}
       </Link>
 
       {/* Card Body */}
-      <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
+      <div className="flex flex-1 flex-col justify-between p-2 sm:p-4">
         <div>
-          {/* Brand & Location */}
-          <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-slate-500">
-            <span className="truncate uppercase tracking-wider text-[#FF6B00]">
-              {brand || "Bold.ng Featured"}
+          {/* Brand & Location (compact on mobile) */}
+          <div className="mb-0.5 sm:mb-1.5 flex items-center justify-between gap-1 text-[10px] sm:text-xs font-medium text-slate-500">
+            <span className="truncate uppercase tracking-wider text-[#FF5A00] font-semibold">
+              {brand || conditionLabel || "Bold.ng"}
             </span>
-            {location && <span className="truncate">{location}</span>}
+            {location && <span className="hidden sm:inline truncate">{location}</span>}
           </div>
 
           {/* Product Title */}
           <Link to={`/product/${id}`}>
-            <h3 className="line-clamp-2 min-h-[3rem] text-base font-bold leading-snug text-[#0B132B] transition-colors group-hover:text-[#FF6B00]">
+            <h3 className="line-clamp-2 min-h-[2rem] sm:min-h-[2.75rem] text-xs sm:text-sm font-bold leading-snug text-[#0B132B] transition-colors group-hover:text-[#FF5A00]">
               {displayTitle}
             </h3>
           </Link>
 
-          {/* Quick-Scan Spec Pills */}
+          {/* Quick-Scan Spec Pills (hidden on tiny 3-col mobile for clean look) */}
           {(ram || storage) && (
-            <div className="mt-3 flex flex-wrap gap-1.5">
+            <div className="mt-2 hidden sm:flex flex-wrap gap-1">
               {ram && (
-                <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
-                  {ram} RAM
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                  {ram}
                 </span>
               )}
               {storage && (
-                <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
                   {storage}
                 </span>
               )}
@@ -93,23 +114,25 @@ export default function ProductCard({ product }) {
           )}
         </div>
 
-        {/* Price + High-Visibility CTA */}
-        <div className="mt-5 border-t border-slate-100 pt-4">
-          <div className="flex items-end justify-between gap-2">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                Price
+        {/* Price + Strikethrough Old Price + CTA */}
+        <div className="mt-2 sm:mt-4 border-t border-slate-100 pt-2 sm:pt-3">
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-1.5">
+            <div className="min-w-0">
+              <p className="truncate text-sm sm:text-lg font-extrabold tracking-tight text-[#0B132B]">
+                &#8358;{formattedPrice}
               </p>
-              <p className="text-xl font-extrabold tracking-tight text-[#0B132B]">
-                ₦{formattedPrice}
-              </p>
+              {hasDiscount && (
+                <p className="truncate text-[10px] sm:text-xs font-medium text-slate-400 line-through">
+                  &#8358;{formattedOldPrice}
+                </p>
+              )}
             </div>
 
             <Link
               to={`/product/${id}`}
-              className="rounded-xl bg-[#FF6B00] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#e55f00]"
+              className="hidden sm:inline-block shrink-0 rounded-xl bg-[#FF5A00] px-3 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#e55200]"
             >
-              {isMerchant ? "Buy Safe" : "View Item"}
+              {isMerchant ? "Buy Safe" : "View"}
             </Link>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { sortSponsoredProducts } from '../utils/sortSponsoredProducts';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../firebase';
@@ -70,13 +71,7 @@ export default function Home() {
           })
           .slice(0, 8);
 
-        const fresh = [...allActive]
-          .sort((a, b) => {
-            const aTime = a.createdAt?.seconds ? a.createdAt.seconds * 1000 : new Date(a.createdAt || 0).getTime();
-            const bTime = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : new Date(b.createdAt || 0).getTime();
-            return bTime - aTime;
-          })
-          .slice(0, 12);
+        const fresh = sortSponsoredProducts(allActive).slice(0, 12);
 
         setSpotlightAds(activeAds);
         setLatestItems(fresh);
@@ -255,7 +250,7 @@ export default function Home() {
               </button>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-7">
+            <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-4 gap-y-7">
               {spotlightAds.map((ad) => {
                 const coverImg = getCoverImage(ad);
                 const isSponsoredTier =
@@ -332,7 +327,7 @@ export default function Home() {
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-4">
               {[1, 2, 3, 4].map((n) => (
                 <div key={n} className="space-y-2 animate-pulse">
                   <div className="aspect-square bg-[#F6F6F6] rounded-xl" />
@@ -346,7 +341,7 @@ export default function Home() {
               No listings available yet. Click <strong>Post ad</strong> above to list your first item.
             </div>
           ) : (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-7">
+            <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-4 gap-y-7">
               {latestItems.map((item) => {
                 const coverImg = getCoverImage(item);
                 return (
@@ -409,7 +404,7 @@ export default function Home() {
             <p className="text-sm text-slate-300 leading-relaxed">
               Bold.ng is Nigeria&apos;s 2-in-1 hybrid marketplace combining structured retail with local classifieds. Whether you are buying verified gadgets, vehicles, property, or everyday essentials—or growing your business across all 36 states and the FCT—Bold.ng connects buyers and sellers directly with built-in anti-scam safeguards and optional Escrow protection for verified merchants.
             </p>
-            <div className="grid grid-cols-2 gap-3 pt-1 text-xs">
+            <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 pt-1 text-xs">
               <div className="bg-white/5 border border-white/10 rounded-xl p-3">
                 <div className="font-black text-white">Verified Escrow</div>
                 <div className="text-slate-400 mt-0.5">Protected checkout for registered merchants</div>

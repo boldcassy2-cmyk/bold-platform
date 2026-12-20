@@ -1,4 +1,6 @@
-import React, { useState, useMemo , useEffect } from 'react';
+import { db } from '../firebase';
+import { doc, updateDoc, increment } from 'firebase/firestore';
+import React, { useState, useMemo , useEffect, useRef } from 'react';
 import { useNavigate , useSearchParams } from 'react-router-dom';
 import {
   Search,
@@ -90,6 +92,33 @@ export default function MarketplaceLayout({
   onViewCart
 }) {
   const navigate = useNavigate();
+  const trackedImpressionsRef = useRef(new Set());
+
+  const isLivePromoItem = (item) => {
+    const promo = item?.promotionSettings;
+    if (!promo || promo.active === false) return false;
+    if (promo.expiresAt && new Date(promo.expiresAt).getTime() < Date.now()) return false;
+    return Boolean(promo.adPlacement);
+  };
+
+  const trackPromoImpression = (id) => {
+    if (!db || !id || trackedImpressionsRef.current.has(id)) return;
+    trackedImpressionsRef.current.add(id);
+    queueMicrotask(() => {
+      updateDoc(doc(db, 'products', id), {
+        'promotionSettings.impressions': increment(1)
+      }).catch(() => {});
+    });
+  };
+
+  const handleOpenProduct = (item, id) => {
+    if (db && id && isLivePromoItem(item)) {
+      updateDoc(doc(db, 'products', id), {
+        'promotionSettings.clicks': increment(1)
+      }).catch(() => {});
+    }
+    navigate(`/product/${id}`);
+  };
 
   const [sellerTab, setSellerTab] = useState('all'); // 'all' | 'merchant' | 'solo'
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -401,7 +430,7 @@ export default function MarketplaceLayout({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-7">
+          <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-4 gap-y-7">
             {filteredItems.map((item) => {
               const itemId = item.id || item.docId;
               const isSolo = item.sellerType === 'solo';
@@ -432,7 +461,11 @@ export default function MarketplaceLayout({
                 item.adStatus === 'active' &&
                 (!item.adExpiresAt || new Date(item.adExpiresAt) >= new Date());
               const isSponsoredTier =
-                isAdLive && (item.adType === 'sponsored' || item.promoTier === 'premium' || item.isPremium);
+                (() => {
+    const livePromo = isLivePromoItem(item);
+    if (livePromo) trackPromoImpression(itemId);
+    return livePromo || (isAdLive && (item.adType === 'sponsored' || item.promoTier === 'premium' || item.isPremium));
+  })();
               const isPromotedTier =
                 isAdLive && !isSponsoredTier && (item.adType === 'ad' || item.promoTier === 'promoted' || item.isPromoted);
 
@@ -444,7 +477,7 @@ export default function MarketplaceLayout({
                   <div>
                     {/* CLEAN AMAZON-STYLE IMAGE FRAME */}
                     <div
-                      onClick={() => navigate(`/product/${itemId}`)}
+                      onClick={() => handleOpenProduct(item, itemId)}
                       className="relative aspect-square w-full bg-[#F6F6F6] rounded-2xl overflow-hidden flex items-center justify-center p-3 cursor-pointer"
                     >
                       {coverImg ? (
@@ -478,7 +511,7 @@ export default function MarketplaceLayout({
                     {/* CLEAN TITLE, PRICE & LOCATION */}
                     <div className="pt-3 space-y-1">
                       <h3
-                        onClick={() => navigate(`/product/${itemId}`)}
+                        onClick={() => handleOpenProduct(item, itemId)}
                         className="text-sm font-bold text-[#0B132B] leading-snug line-clamp-2 min-h-[2.5rem] cursor-pointer group-hover:text-[#FF5A00] transition-colors"
                       >
                         {item.title}
@@ -517,7 +550,7 @@ export default function MarketplaceLayout({
                       ) : (
                         <button
                           type="button"
-                          onClick={() => navigate(`/product/${itemId}`)}
+                          onClick={() => handleOpenProduct(item, itemId)}
                           className="w-full bg-[#F4F5F7] hover:bg-slate-200 text-[#0B132B] font-bold py-2.5 rounded-xl text-xs cursor-pointer transition-colors"
                         >
                           Shop now

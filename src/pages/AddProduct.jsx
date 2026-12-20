@@ -1,3 +1,4 @@
+import { getSpecFieldsForSubCategory, getConditionOptionsForCategory } from '../data/subcategorySpecs';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db, auth } from '../firebase';
@@ -151,6 +152,7 @@ export default function AddProduct({ currentUser }) {
 
   const [title, setTitle] = useState('');
   const [price, setPrice] = useState('');
+  const [originalPrice, setOriginalPrice] = useState('');
   const [affiliateCommission, setAffiliateCommission] = useState(0);
   const [description, setDescription] = useState('');
   const [condition, setCondition] = useState('brand_new');
@@ -227,6 +229,14 @@ export default function AddProduct({ currentUser }) {
       setAffiliateCommission(0);
     }
   }, [isMerchantMode]);
+
+  // Auto-sync condition to valid option for selected category/subcategory
+  useEffect(() => {
+    const validOptions = getConditionOptionsForCategory(category, subCategory);
+    if (validOptions.length && !validOptions.some((o) => o.value === condition)) {
+      setCondition(validOptions[0].value);
+    }
+  }, [category, subCategory]);
 
   const handleCategoryChange = (e) => {
     const selectedCategory = e.target.value;
@@ -362,6 +372,7 @@ export default function AddProduct({ currentUser }) {
       await addDoc(collection(db, 'products'), {
         title: title.trim(),
         price: Number(String(price).replace(/[^0-9.]/g, '')),
+        originalPrice: originalPrice ? Number(String(originalPrice).replace(/[^0-9.]/g, '')) : 0,
         affiliateCommission: safeCommission,
         description: description.trim(),
         category,
@@ -388,6 +399,7 @@ export default function AddProduct({ currentUser }) {
       setSuccess(true);
       setTitle('');
       setPrice('');
+      setOriginalPrice('');
       setAffiliateCommission(0);
       setDescription('');
       setImageFiles([]);
@@ -541,6 +553,10 @@ export default function AddProduct({ currentUser }) {
                 className="w-full bg-[#0B132B] border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#FF5A00] transition-colors font-mono"
               />
             </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Old / Original Price (₦) <span className="text-slate-500 font-normal">(Optional - for Strikethrough Discount)</span></label>
+              <input type="number" value={originalPrice} onChange={(e) => setOriginalPrice(e.target.value)} placeholder="e.g. 25000 (Higher than selling price)" className="w-full bg-[#0B132B] border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#FF5A00] transition-colors font-mono" />
+            </div>
           </div>
 
           {/* Affiliate Commission Slider (Merchants & CEO Only) */}
@@ -587,10 +603,7 @@ export default function AddProduct({ currentUser }) {
               onChange={(e) => setCondition(e.target.value)}
               className="w-full bg-[#0B132B] border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#FF5A00] cursor-pointer"
             >
-              <option value="brand_new">Brand New</option>
-              <option value="uk_used">UK Used</option>
-              <option value="nigerian_used">Nigerian Used</option>
-              <option value="refurbished">Refurbished / Open Box</option>
+              {getConditionOptionsForCategory(category, subCategory).map((opt) => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
             </select>
           </div>
 
@@ -614,7 +627,7 @@ export default function AddProduct({ currentUser }) {
               <label className="text-xs font-black text-slate-400 uppercase tracking-wider">Subcategory</label>
               <select
                 value={subCategory}
-                onChange={(e) => setSubCategory(e.target.value)}
+                onChange={(e) => { setSubCategory(e.target.value); setSpecs(INITIAL_SPECS); }}
                 className="w-full bg-[#16223F] border border-slate-600 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#FF5A00] transition-colors cursor-pointer"
               >
                 {(activeCategoryMap[category] || []).map((subCat) => (
@@ -631,11 +644,11 @@ export default function AddProduct({ currentUser }) {
                 Key Product Specifications (Optional Buyer Info)
               </h2>
               <p className="text-xs text-slate-400 mt-1">
-                Tailored buyer details for <span className="text-[#FF5A00] font-bold">{category}</span> so customers can inspect key info before closing a deal.
+                Tailored buyer details for <span className="text-[#FF5A00] font-bold">{subCategory || category}</span> so customers can inspect key info before closing a deal.
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {getSpecFieldsForCategory(category).map((field) => (
+              {getSpecFieldsForSubCategory(category, subCategory).map((field) => (
                 <input
                   key={field.key}
                   type="text"
@@ -649,28 +662,111 @@ export default function AddProduct({ currentUser }) {
           </div>
 
           {/* Direct File Upload via Cloudinary */}
-          <div className="space-y-2">
-            <label className="text-xs font-black text-slate-400 uppercase tracking-wider flex items-center gap-2">
-              <UploadCloud size={16} className="text-[#FF5A00]" /> Authentic Media (Required)
-            </label>
-            <div className="bg-[#0B132B] border-2 border-dashed border-slate-700 hover:border-[#FF5A00] transition-colors rounded-2xl p-6 text-center relative cursor-pointer">
-              <input
-                type="file"
-                accept="image/*" multiple onChange={handleImagesChange}
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-              />
-              <div className="flex flex-col items-center justify-center gap-2 pointer-events-none">
-                {imageFiles.length > 0 ? (
-                  <span className="text-emerald-400 font-bold flex items-center gap-2">
-                    <CheckCircle size={16} /> {imageFiles.length}/{MAX_IMAGES} photo(s) ready ({imageFiles[0].name})
-                  </span>
-                ) : (
-                  <>
-                    <span className="text-white font-bold text-sm">Tap here to upload a photo/video from your device</span>
-                    <span className="text-[10px] text-slate-500">Fast Cloudinary Secure Upload Enabled.</span>
-                  </>
-                )}
-              </div>
+          <div className="space-y-4">
+            {/* Photos Upload */}
+            <div className="space-y-2">
+              <label className="text-xs font-black text-slate-400 uppercase tracking-wider flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  <UploadCloud size={16} className="text-[#FF5A00]" /> Product Photos (Required - Up to {MAX_IMAGES})
+                </span>
+                <span className="text-[11px] text-slate-400">{imageFiles.length}/{MAX_IMAGES} selected</span>
+              </label>
+
+              {imageFiles.length < MAX_IMAGES && (
+                <div className="bg-[#0B132B] border-2 border-dashed border-slate-700 hover:border-[#FF5A00] transition-colors rounded-2xl p-5 text-center relative cursor-pointer">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleImagesChange}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                  <div className="flex flex-col items-center justify-center gap-1 pointer-events-none">
+                    <span className="text-white font-bold text-sm">
+                      {imageFiles.length > 0 ? '+ Add More Photos' : 'Tap here to select product photos'}
+                    </span>
+                    <span className="text-[10px] text-slate-500">
+                      Instant preview enabled - Tap X on any photo to remove it
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* Instant Photo Previews with Individual Delete */}
+              {imageFiles.length > 0 && (
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-3 pt-1">
+                  {imageFiles.map((file, idx) => (
+                    <div
+                      key={file.name + '-' + idx}
+                      className="relative group rounded-xl overflow-hidden border border-slate-700 bg-[#0B132B] aspect-square"
+                    >
+                      <img
+                        src={URL.createObjectURL(file)}
+                        alt={file.name}
+                        className="w-full h-full object-cover"
+                      />
+                      {idx === 0 && (
+                        <span className="absolute bottom-1 left-1 bg-[#FF5A00] text-white text-[9px] font-black px-1.5 py-0.5 rounded">
+                          COVER
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveImage(idx)}
+                        title="Remove photo"
+                        className="absolute top-1 right-1 bg-red-600 hover:bg-red-700 text-white w-6 h-6 rounded-full flex items-center justify-center text-sm font-black shadow-md"
+                      >
+                        &times;
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Video Upload (Optional) */}
+            <div className="space-y-2">
+              <label className="text-xs font-black text-slate-400 uppercase tracking-wider flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  <UploadCloud size={16} className="text-[#FF5A00]" /> Product Video (Optional)
+                </span>
+                <span className="text-[11px] text-slate-500">Max {MAX_VIDEO_MB}MB (MP4/MOV/WebM)</span>
+              </label>
+
+              {!videoFile ? (
+                <div className="bg-[#0B132B] border-2 border-dashed border-slate-700 hover:border-[#FF5A00] transition-colors rounded-2xl p-4 text-center relative cursor-pointer">
+                  <input
+                    type="file"
+                    accept="video/*"
+                    onChange={handleVideoChange}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                  <div className="flex flex-col items-center justify-center gap-1 pointer-events-none">
+                    <span className="text-white font-bold text-sm">Tap here to add a short product video</span>
+                    <span className="text-[10px] text-slate-500">Shows buyers the real item in action</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-[#0B132B] border border-slate-700 rounded-2xl p-3 space-y-2">
+                  <video
+                    src={URL.createObjectURL(videoFile)}
+                    controls
+                    className="w-full max-h-56 rounded-xl bg-black"
+                  />
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-emerald-400 font-bold truncate">
+                      {videoFile.name} ({(videoFile.size / (1024 * 1024)).toFixed(1)} MB)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setVideoFile(null)}
+                      className="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded-lg font-bold shrink-0"
+                    >
+                      &times; Remove Video
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
