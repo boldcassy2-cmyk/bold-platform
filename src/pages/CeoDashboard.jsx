@@ -525,6 +525,32 @@ export default function CeoDashboard({
                           </span>
                         </div>
                         <h3 className="font-bold text-sm text-white">{tx.title}</h3>
+                      {tx.deliveryDetails && (
+                        <div className="mt-2 p-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-[11px] text-slate-300 space-y-0.5">
+                          <p className="font-bold text-[#FF5A00] uppercase text-[10px] tracking-wider">
+                            Delivery &amp; Dispatch Details
+                          </p>
+                          <p>
+                            <span className="text-slate-400">Recipient:</span>{' '}
+                            <span className="text-white font-semibold">{tx.deliveryDetails.fullName}</span>
+                            {tx.deliveryDetails.phone && (
+                              <>
+                                {' '}&middot;{' '}
+                                <a href={`tel:${tx.deliveryDetails.phone}`} className="text-emerald-400 hover:underline font-mono">
+                                  {tx.deliveryDetails.phone}
+                                </a>
+                              </>
+                            )}
+                          </p>
+                          <p>
+                            <span className="text-slate-400">Address:</span>{' '}
+                            {tx.deliveryDetails.address}, {tx.deliveryDetails.city}, {tx.deliveryDetails.state}
+                          </p>
+                          {tx.deliveryDetails.note && (
+                            <p className="text-slate-400 italic">Note: {tx.deliveryDetails.note}</p>
+                          )}
+                        </div>
+                      )}
                         <p className="text-xs text-slate-400">
                           Hub: {tx.hub || 'Lagos Hub'} • Date: {tx.date || 'N/A'}
                           {tx.buyerEmail ? ` • Buyer: ${tx.buyerEmail}` : ''}
