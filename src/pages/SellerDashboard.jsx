@@ -12,6 +12,26 @@ export default function SellerDashboard() {
   const [currentUser, setCurrentUser] = useState(auth.currentUser);
   const [copiedStoreLink, setCopiedStoreLink] = useState(false);
   const [merchantOrders, setMerchantOrders] = useState([]);
+  const [shippingId, setShippingId] = useState(null);
+
+  const handleMarkAsShipped = async (tx) => {
+    const targetDocId = tx.docId || tx.id;
+    if (!targetDocId) return;
+    if (!window.confirm(`Mark "${tx.title || targetDocId}" as Shipped?`)) return;
+
+    setShippingId(targetDocId);
+    try {
+      await updateDoc(doc(db, 'transactions', targetDocId), {
+        status: 'Shipped',
+        updatedAt: new Date().toISOString()
+      });
+    } catch (err) {
+      console.error('Error marking order as shipped:', err);
+      alert('Failed to mark as shipped: ' + err.message);
+    } finally {
+      setShippingId(null);
+    }
+  };
 
   useEffect(() => {
     if (!currentUser?.uid) return;
