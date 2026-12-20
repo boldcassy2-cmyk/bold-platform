@@ -166,7 +166,7 @@ service cloud.firestore {
         isSignedIn()
         && resource.data.buyerId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
-        && request.resource.data.status in ['Delivery Confirmed', 'Disputed']
+        && request.resource.data.status in ['Completed', 'Delivery Confirmed', 'Disputed']
       ) || (
         isSignedIn()
         && resource.data.merchantId == request.auth.uid
@@ -235,3 +235,4 @@ service cloud.firestore {
     }
   }
 }
+
