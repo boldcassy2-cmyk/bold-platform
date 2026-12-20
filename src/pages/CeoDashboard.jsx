@@ -56,7 +56,8 @@ export default function CeoDashboard({
   usersList = [],
   onNavigate
 , isCeo = true, isViceChairman = false }) {
-  const [activeTab, setActiveTab] = useState('escrow'); // 'escrow' | 'reports' | 'departments' | 'activity' | 'inventory'
+  const [activeTab, setActiveTab] = useState('escrow');
+  const [userSearch, setUserSearch] = useState(''); // 'escrow' | 'reports' | 'departments' | 'activity' | 'inventory'
   const [selectedDepartment, setSelectedDepartment] = useState(null);
   const [reports, setReports] = useState([]);
   const [loadingReports, setLoadingReports] = useState(true);
@@ -434,6 +435,14 @@ export default function CeoDashboard({
           </button>
 
           <button
+          onClick={() => setActiveTab('users')}
+          className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-2 ${
+            activeTab === 'users' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white'
+          }`}
+        >
+          Users ({(usersList || []).length})
+        </button>
+        <button
             type="button"
             onClick={() => setActiveTab('inventory')}
             className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-2 ${
@@ -1198,7 +1207,111 @@ export default function CeoDashboard({
           );
         })()}
 
-        {activeTab === 'inventory' && (
+        {/* TAB: REGISTERED USERS DIRECTORY (FRAUD TRACKING) */}
+      {activeTab === 'users' && (() => {
+        const q = userSearch.trim().toLowerCase();
+        const sortedUsers = [...(usersList || [])]
+          .sort((a, b) => {
+            const tA = a.createdAt?.seconds ? a.createdAt.seconds * 1000 : new Date(a.createdAt || 0).getTime();
+            const tB = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : new Date(b.createdAt || 0).getTime();
+            return tB - tA;
+          })
+          .filter((u) => {
+            if (!q) return true;
+            const hay = [
+              u.fullName, u.name, u.displayName, u.businessName,
+              u.email, u.phone, u.whatsapp, u.role, u.id, u.uid, u.location, u.state
+            ].filter(Boolean).join(' ').toLowerCase();
+            return hay.includes(q);
+          });
+
+        return (
+          <div className="bg-[#0D152D] border border-white/[0.05] rounded-[2rem] p-6 sm:p-8 shadow-2xl space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-black text-white">
+                  Registered Users Directory ({sortedUsers.length})
+                </h2>
+                <p className="text-xs text-slate-400 mt-1">
+                  Live list of all registered accounts (newest signups first) for verification and fraud tracking.
+                </p>
+              </div>
+              <input
+                type="text"
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                placeholder="Search name, email, phone, UID, or role..."
+                className="w-full sm:w-80 rounded-xl bg-[#060B19] border border-white/10 px-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5A00]"
+              />
+            </div>
+
+            {sortedUsers.length === 0 ? (
+              <div className="text-center py-12 text-slate-400 text-sm">
+                No matching registered users found.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {sortedUsers.map((u) => {
+                  const uid = u.uid || u.id || 'N/A';
+                  const displayName = u.fullName || u.name || u.displayName || u.businessName || 'Unnamed User';
+                  const phone = u.phone || u.whatsapp || u.phoneNumber || '';
+                  const joinedMs = u.createdAt?.seconds
+                    ? u.createdAt.seconds * 1000
+                    : u.createdAt ? new Date(u.createdAt).getTime() : null;
+                  const joinedStr = joinedMs && !Number.isNaN(joinedMs)
+                    ? new Date(joinedMs).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })
+                    : 'Date not recorded';
+
+                  return (
+                    <div
+                      key={uid}
+                      className="p-4 bg-white/[0.02] border border-white/[0.06] rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-black text-white">{displayName}</span>
+                          <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-[#FF5A00]/15 text-[#FF5A00] border border-[#FF5A00]/30">
+                            {u.role || 'BUYER'}
+                          </span>
+                          {u.businessName && u.businessName !== displayName && (
+                            <span className="text-[11px] text-slate-300 font-semibold">
+                              ({u.businessName})
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300">
+                          {u.email && (
+                            <a href={`mailto:${u.email}`} className="text-blue-400 hover:underline">
+                              {u.email}
+                            </a>
+                          )}
+                          {phone && (
+                            <a href={`tel:${phone}`} className="text-emerald-400 hover:underline font-mono">
+                              {phone}
+                            </a>
+                          )}
+                          {(u.location || u.state) && (
+                            <span className="text-slate-400">
+                              {[u.location, u.state].filter(Boolean).join(', ')}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="text-[11px] text-slate-500 font-mono">
+                          UID: {uid} &middot; Joined: {joinedStr}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {activeTab === 'inventory' && (
           <div className="bg-[#0D152D] border border-white/[0.05] rounded-[2rem] p-6 sm:p-8 shadow-2xl space-y-4">
             <h2 className="text-xl font-black flex items-center gap-2">
               <Package className="text-[#FF5A00]" size={22} /> Live Marketplace Inventory
