@@ -88,6 +88,7 @@ class ViewErrorBoundary extends Component {
 }
 
 const CEO_EMAILS = ['boldcassy2@gmail.com'];
+const VICE_CHAIRMAN_EMAILS = ['charleschiamaka18@gmail.com'];
 
 function AppContent() {
   const navigate = useNavigate();
@@ -166,7 +167,9 @@ function AppContent() {
   });
   const [userDepartment, setUserDepartment] = useState('general');
 
-  const isCeo = Boolean(currentUser) && (userRole?.toLowerCase() === 'ceo' || CEO_EMAILS.includes(currentUser?.email));
+  const isCeo = Boolean(currentUser) && (userRole?.toLowerCase() === 'ceo' || CEO_EMAILS.includes(currentUser?.email?.toLowerCase()));
+  const isViceChairman = Boolean(currentUser) && !isCeo && (userRole?.toLowerCase() === 'vice_chairman' || VICE_CHAIRMAN_EMAILS.includes(currentUser?.email?.toLowerCase()));
+  const isExecutive = isCeo || isViceChairman;
   const isMerchantOrCeo = Boolean(currentUser) && (userRole?.toLowerCase() === 'merchant' || isCeo);
   const canSellOrList = Boolean(currentUser) && (isMerchantOrCeo || userRole?.toLowerCase() === 'solo');
   const activeSellerType = isMerchantOrCeo ? 'merchant' : 'solo';
@@ -369,7 +372,7 @@ function AppContent() {
     const sortTx = (list) =>
       [...list].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
 
-    if (isCeo) {
+    if (isExecutive) {
       const unsubAll = onSnapshot(
         collection(db, 'transactions'),
         (snap) => {
@@ -416,10 +419,10 @@ function AppContent() {
       unsubMerchant();
       unsubAffiliate();
     };
-  }, [currentUser?.uid, isCeo]);
+  }, [currentUser?.uid, isExecutive]);
 
   useEffect(() => {
-    if (!db || !isCeo) {
+    if (!db || !isExecutive) {
       setGlobalUsersList([]);
       return;
     }
@@ -442,7 +445,7 @@ function AppContent() {
       (err) => console.error("Users listener error:", err)
     );
     return () => unsubscribe();
-  }, [isCeo]);
+  }, [isExecutive]);
 
   const handleAddToCart = useCallback((product) => {
     logAppActivity(currentUser, 'ADD_TO_CART', {
@@ -494,11 +497,11 @@ function AppContent() {
 
   const userListings = useMemo(() => {
     if (!currentUser) return [];
-    if (isCeo || userRole === 'STAFF') return globalItems;
+    if (isExecutive || userRole === 'STAFF') return globalItems;
     return globalItems.filter(
       (item) => item.merchantId === currentUser.uid || item.ownerUid === currentUser.uid || item.sellerId === currentUser.uid
     );
-  }, [globalItems, currentUser, isCeo, userRole]);
+  }, [globalItems, currentUser, isExecutive, userRole]);
 
   let HEADER_NAV = [
     { id: 'home', label: 'Home' },
@@ -593,7 +596,7 @@ function AppContent() {
                     );
                   })}
 
-                  {isCeo && (
+                  {isExecutive && (
                     <button
                       type="button"
                       onClick={() => setCurrentPage('ceo')}
@@ -663,7 +666,7 @@ function AppContent() {
                     </button>
                   ))}
 
-                  {isCeo && (
+                  {isExecutive && (
                     <button
                       type="button"
                       onClick={() => { setCurrentPage('ceo'); setIsMobileMenuOpen(false); }}
@@ -724,7 +727,7 @@ function AppContent() {
                 element={
                   !currentUser ? (
                     <Navigate to="/signup" replace />
-                  ) : isCeo ? (
+                  ) : isExecutive ? (
                     <CeoDashboard transactions={globalTransactions} items={globalItems} usersList={globalUsersList} userRole={userRole} onNavigate={setCurrentPage} />
                   ) : (
                     <CustomerDashboard user={currentUser} role={userRole} orders={globalTransactions} userListings={userListings} setCurrentPage={setCurrentPage} onOpenProductUpload={() => setCurrentPage('addproduct')} onDeleteListing={handleDeleteListing} />
@@ -779,7 +782,7 @@ function AppContent() {
                 element={
                   !currentUser ? (
                     <Navigate to="/signup" replace />
-                  ) : isCeo ? (
+                  ) : isExecutive ? (
                     <AdminActivityMonitor onNavigate={setCurrentPage} />
                   ) : (
                     <RoleGuard userDepartment={userDepartment} allowedDepartments={['admin', 'finance', 'support']}>
@@ -790,7 +793,7 @@ function AppContent() {
               />
               <Route
                 path="/ceo"
-                element={isCeo ? <CeoDashboard transactions={globalTransactions} items={globalItems} usersList={globalUsersList} userRole={userRole} onNavigate={setCurrentPage} /> : <Navigate to="/" replace />}
+                element={isExecutive ? <CeoDashboard transactions={globalTransactions} items={globalItems} usersList={globalUsersList} userRole={isViceChairman ? "VICE_CHAIRMAN" : userRole} isCeo={isCeo} isViceChairman={isViceChairman} onNavigate={setCurrentPage} /> : <Navigate to="/" replace />}
               />
               <Route
                 path="/chat/:sellerId"

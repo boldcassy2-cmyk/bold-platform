@@ -27,6 +27,10 @@ service cloud.firestore {
         && getUserData().role.lower() == roleName.lower();
     }
 
+    function isViceChairman() {
+      return isSignedIn() && request.auth.token.email in ['charleschiamaka18@gmail.com'];
+    }
+
     function isCeo() {
       return (isSignedIn() && request.auth.token.email in ['boldcassy2@gmail.com', 'ceo@thebold.com.ng'] && request.auth.token.email_verified == true)
         || hasRole('ceo')
@@ -34,7 +38,7 @@ service cloud.firestore {
     }
 
     function isStaffOrCeo() {
-      return isCeo() || hasRole('staff');
+      return isCeo() || isViceChairman() || hasRole('staff');
     }
 
     function isMerchantOrCeo() {
@@ -62,7 +66,7 @@ service cloud.firestore {
         && request.resource.data.role in ['solo', 'user', 'buyer']
         && (!('status' in request.resource.data) || request.resource.data.status == 'Active');
 
-      allow update: if isCeo() || (
+      allow update: if (isCeo() || isViceChairman()) || (
         isOwner(userId)
         && !request.resource.data.diff(resource.data).affectedKeys()
             .hasAny(['role', 'department', 'status', 'verified', 'isVerified', 'uid', 'email', 'referredBy'])
@@ -96,7 +100,7 @@ service cloud.firestore {
         && (
           !('promotionSettings' in request.resource.data) ||
           request.resource.data.promotionSettings.get('adPlacement', 'none') == 'none' ||
-          isCeo()
+          (isCeo() || isViceChairman())
         )
         && (
           isCeo() || (
@@ -139,7 +143,7 @@ service cloud.firestore {
     // Written only by Vercel firebase-admin; readable only by owner or CEO
     // =========================================================================
     match /ad_orders/{orderId} {
-      allow read: if isCeo() || (isSignedIn() && resource.data.get('sellerUid', '') == request.auth.uid);
+      allow read: if (isCeo() || isViceChairman()) || (isSignedIn() && resource.data.get('sellerUid', '') == request.auth.uid);
       allow write: if false;
     }
 
@@ -152,7 +156,7 @@ service cloud.firestore {
         resource.data.get('buyerId', '') == request.auth.uid ||
         resource.data.get('merchantId', '') == request.auth.uid ||
         resource.data.get('affiliateId', '') == request.auth.uid ||
-        isCeo()
+        (isCeo() || isViceChairman())
       );
 
       allow create: if isSignedIn()

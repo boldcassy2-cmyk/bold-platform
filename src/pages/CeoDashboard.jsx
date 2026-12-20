@@ -55,7 +55,7 @@ export default function CeoDashboard({
   items = [],
   usersList = [],
   onNavigate
-}) {
+, isCeo = true, isViceChairman = false }) {
   const [activeTab, setActiveTab] = useState('escrow'); // 'escrow' | 'reports' | 'departments' | 'activity' | 'inventory'
   const [selectedDepartment, setSelectedDepartment] = useState(null);
   const [reports, setReports] = useState([]);
@@ -569,7 +569,7 @@ export default function CeoDashboard({
                         <span className="font-mono font-black text-lg text-white">
                           ₦{Number(tx.amount || tx.price || 0).toLocaleString()}
                         </span>
-                        {tx.status !== 'Completed' && tx.status !== 'REFUNDED' && (
+                        {tx.status !== 'Completed' && tx.status !== 'REFUNDED' && (isCeo ? (
                           <div className="flex flex-wrap items-center gap-2">
                             {tx.status === 'Disputed' && (
                               <button
@@ -594,7 +594,11 @@ export default function CeoDashboard({
                                 : 'Approve Release'}
                             </button>
                           </div>
-                        )}
+                        ) : (
+                          <span className="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-400">
+                            CEO-Only Payout Action
+                          </span>
+                        ))}
                       </div>
                     </div>
                   );
@@ -735,7 +739,7 @@ export default function CeoDashboard({
                               </button>
                             </>
                           )}
-                          <button
+                          {isCeo && (<button
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleDeleteReport(report.id)}
@@ -743,7 +747,7 @@ export default function CeoDashboard({
                             title="Delete Report Log"
                           >
                             <Trash2 size={14} />
-                          </button>
+                          </button>)}
                         </div>
                       </div>
 
