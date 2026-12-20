@@ -2,17 +2,7 @@ import FestiveSeasonBanner from './components/FestiveSeasonBanner';
 import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense, Component } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { db, auth } from './firebase';
-import {
-  collection,
-  onSnapshot,
-  addDoc,
-  deleteDoc,
-  doc,
-  serverTimestamp,
-  getDoc,
-  query,
-  where
-} from 'firebase/firestore';
+import { collection, onSnapshot, addDoc, deleteDoc, doc, serverTimestamp, getDoc, query, where, updateDoc } from 'firebase/firestore';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 
 // Core UI Components
@@ -766,7 +756,23 @@ function AppContent() {
               />
               <Route
                 path="/escrow"
-                element={isMerchantOrCeo ? <EscrowTracker transactions={globalTransactions} onNavigate={setCurrentPage} /> : <Navigate to="/signup" replace />}
+                element={isMerchantOrCeo ? <EscrowTracker
+                  transactions={globalTransactions}
+                  onNavigate={setCurrentPage}
+                  onUpdateStatus={async (txId, newStatus) => {
+                    try {
+                      const match = globalTransactions.find((t) => t.id === txId || t.docId === txId);
+                      const targetDocId = match?.docId || txId;
+                      await updateDoc(doc(db, 'transactions', targetDocId), {
+                        status: newStatus,
+                        updatedAt: new Date().toISOString()
+                      });
+                    } catch (err) {
+                      console.error('Failed to update escrow status:', err);
+                      alert('Failed to update escrow status: ' + err.message);
+                    }
+                  }}
+                /> : <Navigate to="/signup" replace />}
               />
               <Route
                 path="/admin-monitor"
