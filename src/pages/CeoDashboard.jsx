@@ -162,6 +162,31 @@ export default function CeoDashboard({
     }
   };
 
+  // Live Firestore Escrow Refund (for Disputed / Appealed orders)
+  const handleRefundBuyer = async (tx) => {
+    const targetDocId = tx.docId || tx.id;
+    if (!targetDocId) return;
+    const ok = window.confirm(
+      `Refund ₦${Number(tx.amount || tx.price || 0).toLocaleString()} to the buyer for "${tx.title || targetDocId}"? This marks the order REFUNDED.`
+    );
+    if (!ok) return;
+
+    setActionBusyId(targetDocId);
+    try {
+      await updateDoc(doc(db, 'transactions', targetDocId), {
+        status: 'REFUNDED',
+        payoutStatus: 'Refunded to Buyer',
+        resolutionAction: 'Refunded to Buyer by CEO',
+        refundedAt: new Date().toISOString()
+      });
+    } catch (err) {
+      console.error('Error refunding buyer:', err);
+      alert('Failed to refund buyer: ' + err.message);
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
   const handleTakedownAndResolve = async (report) => {
     if (
       !window.confirm(
@@ -489,6 +514,10 @@ export default function CeoDashboard({
                             className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full border ${
                               tx.status === 'Completed'
                                 ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                                : tx.status === 'Disputed'
+                                ? 'bg-rose-500/20 text-rose-400 border-rose-500/30'
+                                : tx.status === 'REFUNDED'
+                                ? 'bg-slate-700/50 text-slate-300 border-slate-600'
                                 : 'bg-amber-500/20 text-amber-400 border-amber-500/30'
                             }`}
                           >
@@ -506,15 +535,31 @@ export default function CeoDashboard({
                         <span className="font-mono font-black text-lg text-white">
                           ₦{Number(tx.amount || tx.price || 0).toLocaleString()}
                         </span>
-                        {tx.status !== 'Completed' && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleReleaseEscrow(tx)}
-                            className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black rounded-xl cursor-pointer transition-colors disabled:opacity-50"
-                          >
-                            {isBusy ? 'Releasing...' : '✓ Approve Release'}
-                          </button>
+                        {tx.status !== 'Completed' && tx.status !== 'REFUNDED' && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            {tx.status === 'Disputed' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleRefundBuyer(tx)}
+                                className="px-4 py-2.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-black rounded-xl cursor-pointer transition-colors disabled:opacity-50"
+                              >
+                                {isBusy ? 'Processing...' : 'Refund Buyer'}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleReleaseEscrow(tx)}
+                              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black rounded-xl cursor-pointer transition-colors disabled:opacity-50"
+                            >
+                              {isBusy
+                                ? 'Releasing...'
+                                : tx.status === 'Disputed'
+                                ? 'Release to Merchant'
+                                : 'Approve Release'}
+                            </button>
+                          </div>
                         )}
                       </div>
                     </div>
