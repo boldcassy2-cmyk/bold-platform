@@ -94,6 +94,43 @@ export default function EscrowCheckout({ cartItems = [], onCancel, onConfirmPaym
               grossAmount: totalAmountInNaira,
               commissionRate,
               boldCommission,
+              ...(() => {
+                try {
+                  const raw = localStorage.getItem('bold_affiliate_ref');
+                  if (!raw) return { affiliateEligible: false, affiliateCommission: 0, affiliatePayoutStatus: 'None' };
+                  const refData = JSON.parse(raw);
+                  if (!refData?.code || Date.now() > Number(refData.expiresAt || 0)) {
+                    localStorage.removeItem('bold_affiliate_ref');
+                    return { affiliateEligible: false, affiliateCommission: 0, affiliatePayoutStatus: 'Expired' };
+                  }
+                  const buyerId = (typeof currentUser !== 'undefined' && currentUser?.uid) || '';
+                  const buyerPrefix = (typeof currentUser !== 'undefined' && currentUser?.email?.split('@')[0]) || '';
+                  const firstItem = (Array.isArray(checkoutItems) && checkoutItems[0]) || {};
+                  const merchantId = firstItem.sellerUid || firstItem.sellerId || '';
+                  // Anti-Fraud: Block self-referrals (buyer or merchant referring themselves)
+                  if (
+                    refData.code === buyerId ||
+                    (buyerPrefix && refData.code === buyerPrefix) ||
+                    (merchantId && refData.code === merchantId)
+                  ) {
+                    return { affiliateEligible: false, affiliateCommission: 0, affiliatePayoutStatus: 'Blocked (Self-Referral)' };
+                  }
+                  const itemAffRate = Number(firstItem.affiliateCommission || 0);
+                  if (itemAffRate <= 0) {
+                    return { affiliateEligible: false, affiliateCommission: 0, affiliatePayoutStatus: 'Product Not Eligible' };
+                  }
+                  const affAmount = Math.round((Number(totalAmountInNaira || 0) * itemAffRate) / 100);
+                  return {
+                    affiliateEligible: true,
+                    affiliateCode: refData.code,
+                    affiliateRate: itemAffRate,
+                    affiliateCommission: affAmount,
+                    affiliatePayoutStatus: 'Pending Buyer Confirmation',
+                  };
+                } catch (_) {
+                  return { affiliateEligible: false, affiliateCommission: 0, affiliatePayoutStatus: 'None' };
+                }
+              })(),
               merchantNetPayout,
               payoutStatus: 'held_in_escrow',
               status: 'In Escrow Vault',

@@ -438,6 +438,41 @@ export default function ProductDetails({
       )}`
     : null;
 
+  // Capture ?ref= affiliate code (30-day attribution window)
+  React.useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const refCode = params.get('ref');
+      if (refCode && refCode.trim()) {
+        const payload = {
+          code: refCode.trim(),
+          productId: product?.id || null,
+          expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
+        };
+        localStorage.setItem('bold_affiliate_ref', JSON.stringify(payload));
+      }
+    } catch (_) {}
+  }, [product?.id]);
+
+  const affiliateRate = Number(product?.affiliateCommission || 0);
+  const isAffiliateEligible = affiliateRate > 0;
+
+  const handleCopyAffiliateLink = async () => {
+    const refId = currentUser?.uid || currentUser?.email?.split('@')[0];
+    if (!refId) {
+      alert('Please sign in first to generate your personal BOLD.NG affiliate link.');
+      return;
+    }
+    const baseUrl = window.location.origin + window.location.pathname;
+    const affLink = `${baseUrl}?ref=${encodeURIComponent(refId)}`;
+    try {
+      await navigator.clipboard.writeText(affLink);
+      alert(`Affiliate link copied! Earn ${affiliateRate}% once the buyer confirms delivery.`);
+    } catch (_) {
+      alert('Your Affiliate Link: ' + affLink);
+    }
+  };
+
   // Universal Share Links
   const shareUrl = (() => {
     const base = `https://thebold.com.ng/product/${product.id || product.docId}`;
@@ -623,6 +658,15 @@ export default function ProductDetails({
                 >
                   <Share2 size={13} /> Share
                 </button>
+                {isAffiliateEligible && (
+                  <button
+                    type="button"
+                    onClick={handleCopyAffiliateLink}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-black transition-colors cursor-pointer"
+                  >
+                    Earn {affiliateRate}% &middot; Copy Affiliate Link
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleCopyLink}
