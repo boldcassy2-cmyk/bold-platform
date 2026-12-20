@@ -263,7 +263,7 @@ export default function ProductDetails({
 
     const prodId = product.id || product.docId;
     const priceNum = Number(product.price || 0);
-    const formattedPrice = `â‚¦${priceNum.toLocaleString('en-NG')}`;
+    const formattedPrice = `₦${priceNum.toLocaleString('en-NG')}`;
     const loc = product.location || product.adTargetLocation || 'Nigeria';
     const canonicalUrl = `https://thebold.com.ng/product/${prodId}`;
     const coverImg =
@@ -447,7 +447,7 @@ export default function ProductDetails({
     return base;
   })();
 
-  const shareText = `Check out "${product.title}" for â‚¦${Number(product.price || 0).toLocaleString('en-NG')} on Bold.ng`;
+  const shareText = `Check out "${product.title}" for ₦${Number(product.price || 0).toLocaleString('en-NG')} on Bold.ng`;
 
   const handleCopyLink = async () => {
     try {
@@ -926,7 +926,7 @@ export default function ProductDetails({
                       </h3>
                       <div>
                         <p className="text-sm sm:text-base font-black text-[#FF5A00]">
-                          â‚¦{Number(ad.price || 0).toLocaleString('en-NG')}
+                          ₦{Number(ad.price || 0).toLocaleString('en-NG')}
                         </p>
                         {(ad.location || ad.adTargetLocation) && (
                           <p className="text-[11px] text-slate-500 truncate mt-0.5">
@@ -973,7 +973,7 @@ export default function ProductDetails({
                         {rel.title}
                       </h3>
                       <p className="text-lg font-black text-[#FF5A00]">
-                        â‚¦{Number(rel.price || 0).toLocaleString('en-NG')}
+                        ₦{Number(rel.price || 0).toLocaleString('en-NG')}
                       </p>
                     </div>
                   </div>
