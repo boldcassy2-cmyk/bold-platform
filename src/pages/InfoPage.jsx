@@ -295,7 +295,7 @@ export default function InfoPage({ setCurrentPage }) {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Rate (â‚¦ per 1 {currency})</label>
+                  <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Rate (₦ per 1 {currency})</label>
                   <input
                     type="number"
                     value={customRate}
@@ -306,7 +306,7 @@ export default function InfoPage({ setCurrentPage }) {
               </div>
               <div className="mt-5 p-4 rounded-xl bg-[#0B132B] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <span className="text-xs uppercase tracking-wider text-slate-300 font-bold">Estimated Naira Value</span>
-                <span className="text-2xl font-black text-[#FF5A00]">â‚¦{convertedNaira}</span>
+                <span className="text-2xl font-black text-[#FF5A00]">₦{convertedNaira}</span>
               </div>
             </div>
           )}

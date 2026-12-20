@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { db } from '../firebase';
 import { ref, onValue, remove, update } from 'firebase/database';
+import { collection, onSnapshot, doc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 
 export default function AdminDashboard({ user }) {
   const [activeTab, setActiveTab] = useState('products'); // 'products', 'disputes', 'ads'
@@ -11,6 +12,79 @@ export default function AdminDashboard({ user }) {
   const [selectedDispute, setSelectedDispute] = useState(null);
   const [resolutionNote, setResolutionNote] = useState('');
   const [message, setMessage] = useState('');
+  const [escrowTransactions, setEscrowTransactions] = useState([]);
+  const [payingId, setPayingId] = useState(null);
+  const [merchantBanks, setMerchantBanks] = useState({});
+  const [copiedTxId, setCopiedTxId] = useState(null);
+
+  useEffect(() => {
+    if (!db || escrowTransactions.length === 0) return;
+    const uniqueIds = [...new Set(
+      escrowTransactions
+        .map((t) => t.merchantId)
+        .filter((id) => id && id !== 'unknown' && merchantBanks[id] === undefined)
+    )];
+    if (uniqueIds.length === 0) return;
+
+    Promise.all(
+      uniqueIds.map(async (mId) => {
+        try {
+          const snap = await getDoc(doc(db, 'users', mId, 'private', 'kyc'));
+          return [mId, snap.exists() ? snap.data() : null];
+        } catch (err) {
+          console.error('Failed to fetch KYC bank for', mId, err);
+          return [mId, null];
+        }
+      })
+    ).then((entries) => {
+      setMerchantBanks((prev) => {
+        const next = { ...prev };
+        entries.forEach(([id, data]) => { next[id] = data; });
+        return next;
+      });
+    });
+  }, [escrowTransactions]);
+
+  useEffect(() => {
+    if (!db) return;
+    const unsub = onSnapshot(
+      collection(db, 'transactions'),
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        list.sort((a, b) => {
+          const tA = a.createdAt?.seconds || (a.date ? new Date(a.date).getTime() / 1000 : 0);
+          const tB = b.createdAt?.seconds || (b.date ? new Date(b.date).getTime() / 1000 : 0);
+          return tB - tA;
+        });
+        setEscrowTransactions(list);
+      },
+      (err) => console.error('Transactions listener error:', err)
+    );
+    return () => unsub();
+  }, []);
+
+  const handleMarkPaidOut = async (tx) => {
+    const netAmount = Number(tx.merchantNetPayout ?? Math.round(Number(tx.amount || 0) * 0.95));
+    const confirmed = window.confirm(
+      `Confirm you have transferred ₦${netAmount.toLocaleString()} to merchant (${tx.merchantId || 'N/A'}) for ${tx.txRef || tx.id}?`
+    );
+    if (!confirmed) return;
+    setPayingId(tx.id);
+    try {
+      await updateDoc(doc(db, 'transactions', tx.id), {
+        payoutStatus: 'Paid Out',
+        status: 'Completed',
+        paidOutAt: new Date().toISOString(),
+        paidOutTimestamp: serverTimestamp()
+      });
+      setMessage(`Payout marked as Paid Out for ${tx.txRef || tx.id} (₦${netAmount.toLocaleString()})`);
+    } catch (err) {
+      console.error('Failed to mark payout:', err);
+      alert('Failed to update payout status: ' + err.message);
+    } finally {
+      setPayingId(null);
+    }
+  };
 
   // Fetch all listings/products from Firebase Realtime Database
   useEffect(() => {
@@ -214,6 +288,139 @@ export default function AdminDashboard({ user }) {
           )}
         </div>
       )}
+
+      {/* Escrow Payouts & Commission Ledger */}
+      <div className="mt-10 bg-[#111B33] border border-slate-800 rounded-2xl p-6 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+          <div>
+            <h2 className="text-lg font-black text-white">Escrow Payouts & Commission Ledger</h2>
+            <p className="text-xs text-slate-400 mt-0.5">Track Bold.ng 5% platform commissions and release verified merchant payouts.</p>
+          </div>
+        </div>
+
+        {(() => {
+          const totalCommission = escrowTransactions.reduce((sum, t) => {
+            const gross = Number(t.grossAmount ?? t.amount ?? 0);
+            return sum + Number(t.boldCommission ?? Math.round(gross * 0.05));
+          }, 0);
+          const pendingPayouts = escrowTransactions
+            .filter((t) => t.payoutStatus !== 'Paid Out')
+            .reduce((sum, t) => {
+              const gross = Number(t.grossAmount ?? t.amount ?? 0);
+              const comm = Number(t.boldCommission ?? Math.round(gross * 0.05));
+              return sum + Number(t.merchantNetPayout ?? Math.max(0, gross - comm));
+            }, 0);
+          const totalPaidOut = escrowTransactions
+            .filter((t) => t.payoutStatus === 'Paid Out')
+            .reduce((sum, t) => {
+              const gross = Number(t.grossAmount ?? t.amount ?? 0);
+              const comm = Number(t.boldCommission ?? Math.round(gross * 0.05));
+              return sum + Number(t.merchantNetPayout ?? Math.max(0, gross - comm));
+            }, 0);
+
+          return (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="bg-[#0B132B] border border-slate-800 rounded-xl p-4">
+                <p className="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Bold.ng 5% Commission</p>
+                <p className="text-xl font-black text-emerald-400 mt-1">₦{totalCommission.toLocaleString()}</p>
+              </div>
+              <div className="bg-[#0B132B] border border-slate-800 rounded-xl p-4">
+                <p className="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Pending Merchant Payouts</p>
+                <p className="text-xl font-black text-amber-400 mt-1">₦{pendingPayouts.toLocaleString()}</p>
+              </div>
+              <div className="bg-[#0B132B] border border-slate-800 rounded-xl p-4">
+                <p className="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Total Paid Out</p>
+                <p className="text-xl font-black text-white mt-1">₦{totalPaidOut.toLocaleString()}</p>
+              </div>
+            </div>
+          );
+        })()}
+
+        {escrowTransactions.length === 0 ? (
+          <div className="text-center py-8 text-xs text-slate-500 font-mono">
+            No Escrow transactions recorded yet.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {escrowTransactions.map((tx) => {
+              const gross = Number(tx.grossAmount ?? tx.amount ?? 0);
+              const comm = Number(tx.boldCommission ?? Math.round(gross * 0.05));
+              const net = Number(tx.merchantNetPayout ?? Math.max(0, gross - comm));
+              const isPaid = tx.payoutStatus === 'Paid Out';
+
+              return (
+                <div key={tx.id} className="bg-[#0B132B] border border-slate-800 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-mono font-bold text-[#FF5A00]">{tx.txRef || tx.id}</span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isPaid ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-300'}`}>
+                        {tx.payoutStatus || 'Held in Escrow'}
+                      </span>
+                      <span className="text-[11px] text-slate-500">{tx.date || ''}</span>
+                    </div>
+                    <p className="text-sm font-bold text-white">{tx.title || 'Escrow Order'}</p>
+                    <p className="text-xs text-slate-400">
+                      Gross: <span className="text-white font-bold">₦{gross.toLocaleString()}</span> •
+                      Bold.ng (5%): <span className="text-emerald-400 font-bold">₦{comm.toLocaleString()}</span> •
+                      Merchant Net: <span className="text-[#FF5A00] font-bold">₦{net.toLocaleString()}</span>
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Buyer: {tx.buyerEmail || 'N/A'} | Merchant ID: {tx.merchantId || 'N/A'}
+                    </p>
+                    {(() => {
+                      const bank = merchantBanks[tx.merchantId];
+                      if (bank && bank.accountNumber) {
+                        return (
+                          <div className="mt-2 inline-flex flex-wrap items-center gap-2 bg-slate-900/80 border border-slate-700/70 rounded-lg px-3 py-1.5 text-[11px]">
+                            <span className="text-emerald-400 font-bold">Verified Bank:</span>
+                            <span className="text-white font-bold">{bank.bankName}</span>
+                            <span className="text-slate-500">|</span>
+                            <span className="font-mono text-[#FF5A00] font-bold">{bank.accountNumber}</span>
+                            <span className="text-slate-500">|</span>
+                            <span className="text-slate-300">{bank.accountName}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText(String(bank.accountNumber));
+                                setCopiedTxId(tx.id);
+                                setTimeout(() => setCopiedTxId(null), 2000);
+                              }}
+                              className="ml-1 px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer"
+                            >
+                              {copiedTxId === tx.id ? 'Copied!' : 'Copy'}
+                            </button>
+                          </div>
+                        );
+                      }
+                      return (
+                        <p className="mt-1 text-[11px] text-amber-400 font-semibold">
+                          No verified bank account saved yet (ask merchant to complete Seller Dashboard - Contact Settings).
+                        </p>
+                      );
+                    })()}
+                  </div>
+                  <div className="shrink-0">
+                    {isPaid ? (
+                      <span className="inline-block px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-black">
+                        ✓ Paid Out
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={payingId === tx.id}
+                        onClick={() => handleMarkPaidOut(tx)}
+                        className="px-4 py-2.5 rounded-xl bg-[#FF5A00] hover:bg-[#e55100] disabled:opacity-50 text-white text-xs font-black cursor-pointer transition-colors"
+                      >
+                        {payingId === tx.id ? 'Updating...' : `Mark Paid Out (₦${net.toLocaleString()})`}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -70,11 +70,20 @@ export default function EscrowCheckout({ cartItems = [], onCancel, onConfirmPaym
             ? `${activeItems[0].title} (x${activeItems[0].quantity || 1})`
             : `${activeItems.length} items bundle (${activeItems[0]?.title || 'Multi-item'})`;
 
+          const commissionRate = 0.05; // 5% Bold.ng launch commission
+          const boldCommission = Math.round(totalAmountInNaira * commissionRate);
+          const merchantNetPayout = totalAmountInNaira - boldCommission;
+
           if (typeof onConfirmPayment === 'function') {
             onConfirmPayment({
               id: response.reference || ('TX-' + Math.floor(1000 + Math.random() * 9000)),
               title: itemSummary,
               amount: totalAmountInNaira,
+              grossAmount: totalAmountInNaira,
+              commissionRate,
+              boldCommission,
+              merchantNetPayout,
+              payoutStatus: 'held_in_escrow',
               status: 'In Escrow Vault',
               date: new Date().toISOString().split('T')[0],
               hub: activeItems[0]?.location || 'Lagos Hub',

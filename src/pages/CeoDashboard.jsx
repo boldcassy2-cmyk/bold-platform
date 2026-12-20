@@ -1029,6 +1029,39 @@ export default function CeoDashboard({
                         </div>
                         <div><span className="text-slate-400">Ref:</span> <strong className="text-white break-all">{item.adPaymentRef || 'N/A'}</strong></div>
                         <div><span className="text-slate-400">Sender:</span> <strong className="text-white">{item.adSenderName || 'N/A'}</strong></div>
+                        {(() => {
+                          const totalAmt = Number(item.adAmountNaira || 0);
+                          const totalDays = Math.max(1, Number(item.adDurationDays || 7));
+                          const dailyRate = Math.round(totalAmt / totalDays);
+                          const dayMs = 24 * 60 * 60 * 1000;
+                          const msRem = item.adExpiresAt ? Math.max(0, new Date(item.adExpiresAt).getTime() - Date.now()) : totalDays * dayMs;
+                          const remDays = item.adStatus === 'pending' ? totalDays : Math.min(totalDays, Math.ceil(msRem / dayMs));
+                          const usedDays = Math.max(0, totalDays - remDays);
+                          const earnedAmt = remDays === 0 ? totalAmt : Math.min(totalAmt, Math.round((usedDays / totalDays) * totalAmt));
+                          const deferredAmt = Math.max(0, totalAmt - earnedAmt);
+                          const externalReachAmt = Math.round(totalAmt * 0.7);
+                          const platformFeeAmt = Math.max(0, totalAmt - externalReachAmt);
+                          const pct = Math.min(100, Math.round((usedDays / totalDays) * 100));
+                          return (
+                            <div className="col-span-2 mt-1 pt-2 border-t border-slate-800 space-y-1.5">
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="text-slate-400 font-bold uppercase">Promo Spend Breakdown ({usedDays}/{totalDays}d)</span>
+                                <span className="text-[#FF5A00] font-black">&#8358;{dailyRate.toLocaleString()}/day</span>
+                              </div>
+                              <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div className="h-full bg-emerald-400 rounded-full" style={{ width: `${pct}%` }} />
+                              </div>
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="text-emerald-400 font-bold">Delivered: &#8358;{earnedAmt.toLocaleString()}</span>
+                                <span className="text-slate-300 font-bold">Remaining: &#8358;{deferredAmt.toLocaleString()} ({remDays}d left)</span>
+                              </div>
+                              <div className="flex items-center justify-between text-[11px] pt-1.5 border-t border-slate-800/80">
+                                <span className="text-sky-300 font-bold">External Reach (70%): &#8358;{externalReachAmt.toLocaleString()}</span>
+                                <span className="text-amber-300 font-bold">Platform Fee (30%): &#8358;{platformFeeAmt.toLocaleString()}</span>
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       {item.effectiveStatus === 'active' && (

@@ -113,8 +113,34 @@ export default function EscrowDashboard({ transactions = [], onNavigate }) {
                   <h4 className="font-bold text-sm mt-1">{tx.title || tx.productName}</h4>
                 </div>
                 <div className="text-right">
-                  <p className="font-extrabold text-sm text-[#FF5A00]">₦{Number(tx.price || tx.amount || 0).toLocaleString()}</p>
-                  <p className="text-[10px] text-slate-500 font-mono mt-0.5">{tx.sellerName || 'Bold Merchant'}</p>
+                  {(() => {
+                      const gross = Number(tx.grossAmount ?? tx.price ?? tx.amount ?? 0);
+                      const comm = Number(tx.boldCommission ?? Math.round(gross * 0.05));
+                      const net = Number(tx.merchantNetPayout ?? Math.max(0, gross - comm));
+                      const isPaid = tx.payoutStatus === 'Paid Out' || tx.status === 'Completed';
+
+                      return (
+                        <div className="space-y-1 text-right">
+                          <p className="font-extrabold text-sm text-white">
+                            Gross: {'₦'}{gross.toLocaleString()}
+                          </p>
+                          <p className="text-[11px] text-slate-400">
+                            Bold.ng (5%): <span className="text-rose-400 font-bold">-{'₦'}{comm.toLocaleString()}</span>
+                          </p>
+                          <p className="text-xs font-black text-emerald-400">
+                            Net Payout: {'₦'}{net.toLocaleString()}
+                          </p>
+                          <div className="flex items-center justify-end gap-1.5 pt-0.5">
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isPaid ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-300'}`}>
+                              {tx.payoutStatus || (isPaid ? 'Paid Out' : 'Held in Escrow')}
+                            </span>
+                            <span className="text-[10px] text-slate-500 font-mono">
+                              {tx.sellerName || 'Bold Merchant'}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })()}
                 </div>
               </div>
             ))}

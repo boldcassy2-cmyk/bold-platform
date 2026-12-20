@@ -21,6 +21,7 @@ import Footer from './components/Footer';
 import RoleGuard from './components/RoleGuard';
 import GlobalSearch from './components/GlobalSearch';
 import SellerDashboard from './pages/SellerDashboard';
+import Storefront from './pages/Storefront';
 
 // Dynamic Lazy Imports for Optimization
 const AuthScreen = lazy(() => import('./pages/AuthScreen'));
@@ -311,7 +312,24 @@ function AppContent() {
 
   const sortInventoryPriorities = (items) => {
     const nowMs = Date.now();
-    const getWeight = (promo) => {
+    const rotationBucket = Math.floor(nowMs / (15 * 60 * 1000));
+
+    const getRotationScore = (id) => {
+      const str = `${id || ''}-${rotationBucket}`;
+      let hash = 0;
+      for (let i = 0; i < str.length; i++) {
+        hash = ((hash << 5) - hash) + str.charCodeAt(i);
+        hash |= 0;
+      }
+      return Math.abs(hash);
+    };
+
+    const getWeight = (item) => {
+      if (!item) return 0;
+      if (item.status === 'sold' || item.status === 'inactive' || item.inStock === false || item.stock === 0) {
+        return 0;
+      }
+      const promo = item.promotionSettings;
       if (!promo || promo.active === false) return 0;
       if (promo.expiresAt && new Date(promo.expiresAt).getTime() < nowMs) return 0;
       switch (promo.adPlacement) {
@@ -321,10 +339,14 @@ function AppContent() {
         default: return 0;
       }
     };
+
     return [...items].sort((a, b) => {
-      const weightA = getWeight(a?.promotionSettings);
-      const weightB = getWeight(b?.promotionSettings);
+      const weightA = getWeight(a);
+      const weightB = getWeight(b);
       if (weightB !== weightA) return weightB - weightA;
+      if (weightA > 0 && weightB > 0) {
+        return getRotationScore(a?.id || a?.docId) - getRotationScore(b?.id || b?.docId);
+      }
       const timeA = a?.createdAt?.seconds || (a?.dateAdded ? new Date(a.dateAdded).getTime() / 1000 : 0);
       const timeB = b?.createdAt?.seconds || (b?.dateAdded ? new Date(b.dateAdded).getTime() / 1000 : 0);
       return timeB - timeA;
@@ -703,6 +725,8 @@ function AppContent() {
               <Route path="/cart" element={<CartSummaryPage cartItems={cartItems} setCartItems={setCartItems} setCurrentPage={setCurrentPage} setTransactions={setGlobalTransactions} onProceedToEscrow={() => { logAppActivity(currentUser, 'PROCEED_CART_TO_CHECKOUT', { itemsCount: cartItems.length }); setActiveTxPayload(null); setCurrentPage('escrow-checkout'); }} />} />
               <Route path="/info/:slug" element={<InfoPage setCurrentPage={setCurrentPage} />} />
               <Route path="/terms" element={<Terms />} />
+          <Route path="/store/:slug" element={<Storefront items={globalItems} mode="merchant" />} />
+          <Route path="/seller/:slug" element={<Storefront items={globalItems} mode="solo" />} />
 
               {/* PROTECTED ACCOUNT & SELLER ROUTES (LOGIN REQUIRED) */}
               <Route
@@ -770,7 +794,7 @@ function AppContent() {
                 <EscrowCheckout
                   cartItems={activeTxPayload ? [activeTxPayload] : cartItems}
                   onCancel={handleCancelCheckout}
-                  onConfirmPayment={async () => {
+                  onConfirmPayment={async (paymentData) => {
                     if (!auth.currentUser) {
                       alert('Please log in to complete an Escrow order.');
                       setCurrentPage('signup');
@@ -797,11 +821,20 @@ function AppContent() {
 
                     const commissionRate = Number(firstItem.affiliateCommission || 0);
                     const affiliateEarnings = affiliateId && commissionRate > 0 ? Math.round((orderTotal * commissionRate) / 100) : 0;
-                    const txRef = 'TX-' + Math.floor(100000 + Math.random() * 900000);
+                    const boldCommissionRate = Number(paymentData?.commissionRate ?? 0.05);
+                    const boldCommission = Number(paymentData?.boldCommission ?? Math.round(orderTotal * boldCommissionRate));
+                    const merchantNetPayout = Math.max(0, orderTotal - boldCommission - affiliateEarnings);
+                    const txRef = paymentData?.id || ('TX-' + Math.floor(100000 + Math.random() * 900000));
                     const newTransaction = {
                       txRef,
+                      paystackReference: paymentData?.id || txRef,
                       title: formattedTitle,
                       amount: orderTotal,
+                      grossAmount: orderTotal,
+                      boldCommissionRate,
+                      boldCommission,
+                      merchantNetPayout,
+                      payoutStatus: 'Held in Escrow',
                       status: 'In Escrow Vault',
                       date: new Date().toISOString().split('T')[0],
                       hub: firstItem.location || 'Lagos Hub',

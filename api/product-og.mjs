@@ -1,4 +1,4 @@
-export default async function handler(req, res) {
+﻿export default async function handler(req, res) {
   const { id } = req.query;
   const projectId = 'bold-ng-platform-e77d1';
   const siteUrl = 'https://thebold.com.ng';
@@ -23,7 +23,7 @@ export default async function handler(req, res) {
 
         if (prodTitle) {
           const formattedPrice = prodPrice
-            ? ` - \u20A6${Number(prodPrice).toLocaleString('en-NG')}`
+            ? ` - NGN ${Number(prodPrice).toLocaleString('en-NG')}`
             : '';
           title = `${prodTitle}${formattedPrice} | Bold.ng`;
         }
@@ -45,7 +45,7 @@ export default async function handler(req, res) {
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;').replace(/\u20A6|₦/g, 'NGN ');
 
   const productUrl = `${siteUrl}/product/${encodeURIComponent(id || '')}`;
 

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { db, auth } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { collection, query, where, getDocs, deleteDoc, doc, updateDoc, setDoc, getDoc } from 'firebase/firestore';
-import { Package, Trash2, Edit3, MessageSquare, Phone, MapPin, Store, Save, CheckCircle2, X, ShieldCheck, Lock } from 'lucide-react';
+import { Package, Trash2, Edit3, MessageSquare, Phone, MapPin, Store, Save, CheckCircle2, X, ShieldCheck, Lock , Copy, ExternalLink } from 'lucide-react';
 import MerchantBankVerification from '../components/MerchantBankVerification';
 
 export default function SellerDashboard() {
@@ -10,6 +10,28 @@ export default function SellerDashboard() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('inventory'); // 'inventory' or 'settings'
   const [currentUser, setCurrentUser] = useState(auth.currentUser);
+  const [copiedStoreLink, setCopiedStoreLink] = useState(false);
+
+  const getMyStoreUrl = () => {
+    const isMerchant = listings.some((item) => item.sellerType === 'merchant' || Boolean(item.merchantId));
+    const rawName = (listings[0]?.storeSlug || listings[0]?.sellerName || currentUser?.displayName || '').trim();
+    const slug = rawName
+      ? rawName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+      : (currentUser?.uid || '');
+    const prefix = isMerchant ? 'store' : 'seller';
+    return `${window.location.origin}/${prefix}/${slug || currentUser?.uid || ''}`;
+  };
+
+  const handleCopyMyStoreLink = async () => {
+    const url = getMyStoreUrl();
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedStoreLink(true);
+      setTimeout(() => setCopiedStoreLink(false), 2500);
+    } catch {
+      alert('Copy your store link: ' + url);
+    }
+  };
 
   // Edit Listing Modal State
   // Edit Listing Modal State
@@ -454,6 +476,27 @@ export default function SellerDashboard() {
             <div>
               <h1 className="text-3xl font-black text-white tracking-tight">My Shop Dashboard</h1>
               <p className="text-slate-400 text-sm mt-1">Manage your active inventory and direct buyer contact preferences.</p>
+              {currentUser && (
+                <div className="flex flex-wrap items-center gap-2 mt-3">
+                  <button
+                    type="button"
+                    onClick={handleCopyMyStoreLink}
+                    className="inline-flex items-center gap-1.5 bg-[#FF5A00] hover:bg-[#e55000] text-white text-xs font-black px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
+                  >
+                    <Copy size={14} />
+                    {copiedStoreLink ? 'Store Link Copied!' : 'Copy My Store Link'}
+                  </button>
+                  <a
+                    href={getMyStoreUrl()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 text-xs font-bold px-3.5 py-2 rounded-xl transition-colors"
+                  >
+                    <ExternalLink size={14} />
+                    Open Store
+                  </a>
+                </div>
+              )}
             </div>
           </div>
 
@@ -524,27 +567,39 @@ export default function SellerDashboard() {
                       ⏳ Ad Pending Review ({item.adDurationDays}d • ₦{Number(item.adAmountNaira || 0).toLocaleString()})
                     </div>
                   )}
-                  {item.adStatus === 'active' && (() => {
-                    const viewsCount = Number(item.adViews || 0);
-                    const clicksCount = Number(item.adContactClicks || 0);
-                    const msLeft = item.adExpiresAt ? new Date(item.adExpiresAt).getTime() - Date.now() : Infinity;
+                  {(() => {
+                    const promo = item.promotionSettings;
+                    const promoExpiry = promo?.expiresAt || item.adExpiresAt;
+                    const msLeft = promoExpiry ? new Date(promoExpiry).getTime() - Date.now() : Infinity;
+                    const isExpired = promoExpiry ? msLeft <= 0 : false;
+                    const isLive = (Boolean(promo?.active) || item.adStatus === 'active') && !isExpired;
+
+                    if (!isLive) return null;
+
+                    const viewsCount = Number(promo?.impressions ?? item.adViews ?? 0);
+                    const clicksCount = Number(promo?.clicks ?? item.adContactClicks ?? 0);
+                    const ctr = viewsCount > 0 ? ((clicksCount / viewsCount) * 100).toFixed(1) : '0.0';
+                    const daysLeft = promoExpiry ? Math.max(1, Math.ceil(msLeft / (1000 * 60 * 60 * 24))) : null;
                     const expiringSoon = msLeft > 0 && msLeft < 24 * 60 * 60 * 1000;
+                    const tierLabel = promo?.tierName || (item.adType === 'sponsored' ? 'Sponsored' : 'Promoted Ad');
 
                     return (
                       <div className="mt-2 space-y-1.5">
                         <div className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold flex flex-wrap items-center justify-between gap-2">
                           <span>
-                            ✓ Live {item.adType === 'sponsored' ? 'Sponsored' : 'Ad'} (Ends {item.adExpiresAt ? new Date(item.adExpiresAt).toLocaleDateString() : 'Active'})
+                            ✓ Live {tierLabel}{daysLeft ? ` • ${daysLeft}d left` : ''}
                           </span>
-                          <span className="inline-flex items-center gap-2 bg-[#0B132B] px-2 py-0.5 rounded-md border border-emerald-500/20 text-white">
+                          <span className="inline-flex flex-wrap items-center gap-2 bg-[#0B132B] px-2 py-0.5 rounded-md border border-emerald-500/20 text-white">
                             <span>👁 {viewsCount.toLocaleString()} {viewsCount === 1 ? 'View' : 'Views'}</span>
                             <span className="text-slate-600">•</span>
-                            <span className="text-[#FF5A00]">💬 {clicksCount.toLocaleString()} {clicksCount === 1 ? 'Click' : 'Clicks'}</span>
+                            <span className="text-[#FF5A00]">🖱 {clicksCount.toLocaleString()} {clicksCount === 1 ? 'Click' : 'Clicks'}</span>
+                            <span className="text-slate-600">•</span>
+                            <span className="text-emerald-400">CTR {ctr}%</span>
                           </span>
                         </div>
                         {expiringSoon && (
                           <div className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold">
-                            ⏰ Less than 24h left ({viewsCount} views, {clicksCount} buyer clicks) — click "{item.adType === 'sponsored' ? 'Sponsor' : 'Run Ad'}" to extend your boost!
+                            ⏰ Less than 24h left ({viewsCount} views, {clicksCount} clicks) — renew your boost on Promotions to stay pinned!
                           </div>
                         )}
                       </div>
@@ -555,7 +610,7 @@ export default function SellerDashboard() {
                       ✕ Ad Rejected: {item.adRejectionReason || 'Payment/Listing issue'}
                     </div>
                   )}
-                  {item.adStatus && (
+                  {(item.adStatus || item.promotionSettings?.active) && (
                     <button
                       type="button"
                       onClick={() => setPerfModalItem(item)}

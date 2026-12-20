@@ -28,7 +28,7 @@ service cloud.firestore {
     }
 
     function isCeo() {
-      return (isSignedIn() && request.auth.token.email == 'boldcassy2@gmail.com' && request.auth.token.email_verified == true)
+      return (isSignedIn() && request.auth.token.email in ['boldcassy2@gmail.com', 'ceo@thebold.com.ng'] && request.auth.token.email_verified == true)
         || hasRole('ceo')
         || request.auth.token.get('ceo', false) == true;
     }
@@ -97,6 +97,15 @@ service cloud.firestore {
           !('promotionSettings' in request.resource.data) ||
           request.resource.data.promotionSettings.get('adPlacement', 'none') == 'none' ||
           isCeo()
+        )
+        && (
+          isCeo() || (
+            request.resource.data.get('adStatus', '') != 'active'
+            && request.resource.data.get('isSponsored', false) == false
+            && request.resource.data.get('isPromoted', false) == false
+            && request.resource.data.get('isPremium', false) == false
+            && request.resource.data.get('boostWeight', 0) == 0
+          )
         );
 
       allow update: if isCeo()
@@ -110,7 +119,11 @@ service cloud.firestore {
         && request.resource.data.price is number
         && request.resource.data.price > 0
         && !request.resource.data.diff(resource.data).affectedKeys()
-            .hasAny(['sellerId', 'merchantId', 'ownerUid', 'isVerified', 'verifiedBadge'])
+            .hasAny(['sellerId', 'merchantId', 'ownerUid', 'isVerified', 'verifiedBadge', 'isSponsored', 'boostWeight', 'boostExpiresAt', 'adApprovedAt'])
+        && request.resource.data.get('adStatus', '') != 'active'
+        && request.resource.data.get('isPromoted', false) == resource.data.get('isPromoted', false)
+        && request.resource.data.get('isPremium', false) == resource.data.get('isPremium', false)
+        && request.resource.data.get('adExpiresAt', null) == resource.data.get('adExpiresAt', null)
         && (
           request.resource.data.get('sellerType', '') != 'verified' ||
           isMerchantOrCeo()
@@ -118,6 +131,16 @@ service cloud.firestore {
       );
 
       allow delete: if isCeo() || isProductOwner(resource.data);
+    }
+
+
+    // =========================================================================
+    // PAYSTACK AD ORDERS (/ad_orders/{orderId})
+    // Written only by Vercel firebase-admin; readable only by owner or CEO
+    // =========================================================================
+    match /ad_orders/{orderId} {
+      allow read: if isCeo() || (isSignedIn() && resource.data.get('sellerUid', '') == request.auth.uid);
+      allow write: if false;
     }
 
     // =========================================================================

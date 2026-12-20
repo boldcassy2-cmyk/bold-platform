@@ -1,4 +1,4 @@
-import crypto from 'crypto';
+﻿import crypto from 'crypto';
 import admin from 'firebase-admin';
 
 // Keep raw body intact so HMAC-SHA512 signature verification matches Paystack's exact bytes
@@ -31,6 +31,15 @@ async function readRawBody(req) {
   return Buffer.concat(chunks);
 }
 
+function isValidSignature(rawBody, signature, secret) {
+  if (!signature || typeof signature !== 'string') return false;
+  const expectedHex = crypto.createHmac('sha512', secret).update(rawBody).digest('hex');
+  const sigBuf = Buffer.from(signature, 'utf8');
+  const expBuf = Buffer.from(expectedHex, 'utf8');
+  if (sigBuf.length !== expBuf.length) return false;
+  return crypto.timingSafeEqual(sigBuf, expBuf);
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -44,60 +53,106 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: 'Missing PAYSTACK_SECRET_KEY' });
     }
 
-    // Verify Paystack HMAC-SHA512 signature
     const signature = req.headers['x-paystack-signature'];
-    const expectedHash = crypto
-      .createHmac('sha512', secret)
-      .update(rawBody)
-      .digest('hex');
-
-    if (!signature || signature !== expectedHash) {
+    if (!isValidSignature(rawBody, signature, secret)) {
       return res.status(401).json({ error: 'Invalid Paystack signature' });
     }
 
     const event = JSON.parse(rawBody.toString('utf8'));
 
-    if (event.event === 'charge.success') {
-      const data = event.data || {};
-      const meta = data.metadata || {};
-      const productId = meta.productId;
-      const adType = meta.adType === 'sponsored' ? 'sponsored' : 'ad';
-      const durationDays = Number(meta.durationDays || 7);
-      const targetLocation = meta.targetLocation || 'All Nigeria';
+    if (event.event !== 'charge.success') {
+      return res.status(200).json({ received: true, ignored: event.event });
+    }
 
-      if (!productId) {
-        return res.status(200).json({ received: true, skipped: 'No productId in metadata' });
+    const data = event.data || {};
+    const reference = String(data.reference || '').trim();
+    const meta = data.metadata || {};
+    const productId = String(meta.productId || '').trim();
+    const adType = meta.adType === 'sponsored' ? 'sponsored' : 'ad';
+    const durationDays = Number(meta.durationDays);
+    const targetLocation = String(meta.targetLocation || 'All Nigeria').trim();
+    const sellerUid = String(meta.sellerUid || '').trim();
+
+    if (!reference || !productId) {
+      return res.status(200).json({ received: true, skipped: 'Missing reference or productId' });
+    }
+
+    // Strict tier & currency validation (prevents durationDays tampering)
+    const expectedNaira = AD_PRICING[adType]?.[durationDays];
+    if (!expectedNaira) {
+      return res.status(200).json({ received: true, skipped: `Invalid durationDays: ${durationDays}` });
+    }
+    if (String(data.currency || '').toUpperCase() !== 'NGN') {
+      return res.status(200).json({ received: true, skipped: `Invalid currency: ${data.currency}` });
+    }
+
+    const expectedKobo = expectedNaira * 100;
+    if (Number(data.amount) < expectedKobo) {
+      return res.status(200).json({ received: true, skipped: 'Paid amount below required tier price' });
+    }
+
+    const db = getDb();
+    const orderRef = db.collection('ad_orders').doc(reference);
+    const productRef = db.collection('products').doc(productId);
+
+    const outcome = await db.runTransaction(async (tx) => {
+      const existingOrder = await tx.get(orderRef);
+      if (existingOrder.exists && existingOrder.data()?.status === 'active') {
+        return { duplicate: true };
       }
 
-      // Server-side amount verification (Paystack amounts are in kobo)
-      const expectedNaira = AD_PRICING[adType]?.[durationDays] || 3000;
-      const expectedKobo = expectedNaira * 100;
-      if (Number(data.amount) < expectedKobo) {
-        return res.status(200).json({ received: true, skipped: 'Paid amount below required tier price' });
+      const productSnap = await tx.get(productRef);
+      if (!productSnap.exists) {
+        return { missingProduct: true };
       }
 
-      const now = new Date();
-      const expires = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
-      const db = getDb();
+      const nowMs = Date.now();
+      const existingExpiryMs = Date.parse(productSnap.data()?.adExpiresAt || '');
+      // Stack days if the product already has an active unexpired boost
+      const baseMs = !Number.isNaN(existingExpiryMs) && existingExpiryMs > nowMs ? existingExpiryMs : nowMs;
+      const expiresIso = new Date(baseMs + durationDays * 24 * 60 * 60 * 1000).toISOString();
+      const nowIso = new Date(nowMs).toISOString();
 
-      await db.collection('products').doc(productId).update({
+      tx.set(orderRef, {
+        reference,
+        productId,
+        sellerUid,
+        adType,
+        durationDays,
+        targetLocation,
+        amountKobo: Number(data.amount),
+        expectedKobo,
+        currency: 'NGN',
+        customerEmail: data.customer?.email || '',
+        status: 'active',
+        paidAt: data.paid_at || nowIso,
+        activatedAt: nowIso,
+        expiresAt: expiresIso
+      });
+
+      tx.update(productRef, {
         adType,
         adDurationDays: durationDays,
         adTargetLocation: targetLocation,
         adAmountNaira: expectedNaira,
-        adSenderName: 'Paystack Auto-Bot',
-        adPaymentRef: data.reference || 'PAYSTACK',
+        adSenderName: 'Paystack Verified',
+        adPaymentRef: reference,
         adStatus: 'active',
-        adApprovedAt: now.toISOString(),
-        adExpiresAt: expires.toISOString(),
+        adApprovedAt: nowIso,
+        adExpiresAt: expiresIso,
         adRejectionReason: '',
         promoTier: adType === 'sponsored' ? 'premium' : 'promoted',
         isPromoted: true,
-        isPremium: adType === 'sponsored'
+        isPremium: adType === 'sponsored',
+        isSponsored: true,
+        boostWeight: adType === 'sponsored' ? 20 : 10,
+        boostExpiresAt: expiresIso
       });
-    }
 
-    return res.status(200).json({ received: true });
+      return { activated: true, expiresIso };
+    });
+
+    return res.status(200).json({ received: true, ...outcome });
   } catch (err) {
     console.error('Paystack webhook error:', err);
     return res.status(500).json({ error: 'Webhook processing failed' });

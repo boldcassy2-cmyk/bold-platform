@@ -82,13 +82,13 @@ export default function AffiliatePanel({ user, orders = [] }) {
         <div className="bg-[#0B132B] border border-slate-700/80 rounded-xl p-4">
           <p className="text-xs text-slate-400 font-bold">Pending (In Escrow)</p>
           <p className="text-2xl font-black text-amber-400 mt-1">
-            â‚¦{pendingEarnings.toLocaleString()}
+            ₦{pendingEarnings.toLocaleString()}
           </p>
         </div>
         <div className="bg-[#0B132B] border border-slate-700/80 rounded-xl p-4">
           <p className="text-xs text-slate-400 font-bold">Available to Withdraw</p>
           <p className="text-2xl font-black text-emerald-400 mt-1">
-            â‚¦{availableEarnings.toLocaleString()}
+            ₦{availableEarnings.toLocaleString()}
           </p>
         </div>
         <div className="bg-[#0B132B] border border-slate-700/80 rounded-xl p-4">
@@ -100,11 +100,11 @@ export default function AffiliatePanel({ user, orders = [] }) {
       {/* Payout Action */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900/70 border border-slate-800 rounded-xl p-4">
         <div className="text-xs text-slate-300">
-          <strong className="text-white">Minimum Payout: â‚¦5,000.</strong> First-time withdrawals require a one-time Nigerian bank &amp; ID verification check.
+          <strong className="text-white">Minimum Payout: ₦5,000.</strong> First-time withdrawals require a one-time Nigerian bank &amp; ID verification check.
         </div>
         <a
           href={`https://wa.me/2340866982563?text=${encodeURIComponent(
-            `Hello Bold.ng Support, I want to request my Affiliate Payout. Account Email: ${user?.email}, Available Balance: â‚¦${availableEarnings.toLocaleString()}`
+            `Hello Bold.ng Support, I want to request my Affiliate Payout. Account Email: ${user?.email}, Available Balance: ₦${availableEarnings.toLocaleString()}`
           )}`}
           target="_blank"
           rel="noopener noreferrer"
@@ -114,7 +114,7 @@ export default function AffiliatePanel({ user, orders = [] }) {
               : 'bg-slate-800 text-slate-500 pointer-events-none'
           }`}
         >
-          {canWithdraw ? 'ðŸ’¸ Request Payout' : 'ðŸ”’ Reach â‚¦5,000 to Withdraw'}
+          {canWithdraw ? 'ðŸ’¸ Request Payout' : 'ðŸ”’ Reach ₦5,000 to Withdraw'}
         </a>
       </div>
 
@@ -137,7 +137,7 @@ export default function AffiliatePanel({ user, orders = [] }) {
                   </p>
                 </div>
                 <span className="font-black text-emerald-400">
-                  +â‚¦{Number(tx.affiliateEarnings || 0).toLocaleString()}
+                  +₦{Number(tx.affiliateEarnings || 0).toLocaleString()}
                 </span>
               </div>
             ))}

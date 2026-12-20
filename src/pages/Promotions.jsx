@@ -70,7 +70,9 @@ export default function Promotions({ uploadedItems = [], currentUser, onNavigate
           paystackReference: paystackReference || '',
           promotedAt: now.toISOString(),
           expiresAt,
-          active: true
+          active: true,
+          impressions: 0,
+          clicks: 0
         }
       });
 
@@ -210,7 +212,13 @@ export default function Promotions({ uploadedItems = [], currentUser, onNavigate
               {uploadedItems.map((item) => {
                 const id = item.id || item.docId;
                 const isSelected = selectedItemId === id;
-                const isPromoted = Boolean(item.promotionSettings?.active);
+                const promo = item.promotionSettings;
+                const isExpired = promo?.expiresAt ? new Date(promo.expiresAt).getTime() < Date.now() : false;
+                const isPromoted = Boolean(promo?.active) && !isExpired;
+                const daysLeft = promo?.expiresAt ? Math.max(0, Math.ceil((new Date(promo.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24))) : 0;
+                const promoViews = Number(promo?.impressions || 0);
+                const promoClicks = Number(promo?.clicks || 0);
+                const promoCtr = promoViews > 0 ? ((promoClicks / promoViews) * 100).toFixed(1) : '0.0';
 
                 return (
                   <div
@@ -235,9 +243,18 @@ export default function Promotions({ uploadedItems = [], currentUser, onNavigate
                         {NAIRA}{Number(item.price || 0).toLocaleString('en-NG')}
                       </p>
                       {isPromoted && (
-                        <span className="text-[10px] text-emerald-400 font-bold mt-1">
-                          Active: {item.promotionSettings?.tierName || item.promotionSettings?.adPlacement}
-                        </span>
+                        <div className="mt-1.5 space-y-1">
+                          <span className="inline-block text-[10px] text-emerald-400 font-bold">
+                            Active: {promo?.tierName || promo?.adPlacement} • {daysLeft}d left
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-300 font-semibold">
+                            <span>Views: {promoViews.toLocaleString()}</span>
+                            <span>•</span>
+                            <span>Clicks: {promoClicks.toLocaleString()}</span>
+                            <span>•</span>
+                            <span className="text-[#FF5A00]">CTR: {promoCtr}%</span>
+                          </div>
+                        </div>
                       )}
                     </div>
                   </div>
