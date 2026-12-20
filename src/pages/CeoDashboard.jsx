@@ -307,7 +307,12 @@ export default function CeoDashboard({
             <h1 className="text-3xl md:text-4xl font-black tracking-tight mt-2">
               Bold.ng CEO Dashboard
             </h1>
-            <p className="text-slate-400 text-sm">
+            {isViceChairman && (
+            <div className="inline-flex items-center gap-2 mt-2 mb-1 px-3 py-1 rounded-full bg-[#FF5A00]/15 border border-[#FF5A00]/40 text-[#FF5A00] text-[11px] font-black uppercase tracking-wider">
+              <span>★</span> Vice Chairman Access &middot; Operational Oversight
+            </div>
+          )}
+          <p className="text-slate-400 text-sm">
               Oversee Merchant Escrow releases, moderate buyer scam reports, manage departments, and monitor live activity.
             </p>
           </div>
