@@ -155,12 +155,20 @@ service cloud.firestore {
     match /transactions/{txId} {
       allow read: if isSignedIn() && (
         resource.data.get('buyerId', '') == request.auth.uid ||
+        resource.data.get('buyerUid', '') == request.auth.uid ||
+        resource.data.get('sellerUid', '') == request.auth.uid ||
         resource.data.get('merchantId', '') == request.auth.uid ||
         resource.data.get('affiliateId', '') == request.auth.uid ||
         (isCeo() || isViceChairman())
       );
 
       allow create: if isSignedIn()
+
+   // Merchant can mark their own order as Shipped and attach waybill/rider shippingInfo
+   allow update: if isSignedIn()
+     && (resource.data.get('sellerUid', '') == request.auth.uid || resource.data.get('merchantId', '') == request.auth.uid)
+     && request.resource.data.status == 'Shipped'
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'shippingInfo', 'shippedAt', 'updatedAt']);
         && request.resource.data.buyerId == request.auth.uid
         && request.resource.data.amount is number
         && request.resource.data.amount > 0

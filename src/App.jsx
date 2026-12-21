@@ -842,8 +842,8 @@ function AppContent() {
               />
               <Route
                 path="/escrow"
-                element={isMerchantOrCeo ? <EscrowTracker
-                  transactions={globalTransactions}
+                element={currentUser ? <EscrowTracker
+                  transactions={isExecutive ? globalTransactions : globalTransactions.filter((t) => t.buyerUid === currentUser?.uid || t.buyerId === currentUser?.uid || t.buyerEmail === currentUser?.email || t.sellerUid === currentUser?.uid || t.merchantId === currentUser?.uid)}
                   onNavigate={setCurrentPage}
                   onUpdateStatus={async (txId, newStatus) => {
                     try {
