@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { db } from '../firebase';
-import { collection, onSnapshot, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, onSnapshot, doc, updateDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import AdminActivityMonitor from './AdminActivityMonitor';
 import {
   ShieldCheck,
@@ -143,21 +143,86 @@ export default function CeoDashboard({
 
   const pendingReportsCount = reports.filter((r) => (r.status || 'Pending') === 'Pending').length;
   const totalEscrowVolume = transactions.reduce((sum, tx) => sum + Number(tx.amount || tx.price || 0), 0);
-
-  // Live Firestore Escrow Release
+  // Live Paystack Automated Payout + Firestore Escrow Release
   const handleReleaseEscrow = async (tx) => {
     const targetDocId = tx.docId || tx.id;
     if (!targetDocId) return;
 
+    const grossAmount = Number(tx.amount || tx.price || 0);
+    const platformFee = Math.round(grossAmount * 0.05);
+    const affiliateRate = tx.affiliateId && Number(tx.affiliateCommission || 0) > 0 ? Number(tx.affiliateCommission) : 0;
+    const affiliateFee = Math.round(grossAmount * (affiliateRate / 100));
+    const netPayout = Math.max(0, grossAmount - platformFee - affiliateFee);
+
     setActionBusyId(targetDocId);
     try {
+      // 1. Resolve merchant bank details from transaction or merchant's user profile
+      let bankCode = tx.merchantBankCode || tx.bankCode || tx.sellerBankCode || '';
+      let accountNumber = tx.merchantAccountNumber || tx.accountNumber || tx.sellerAccountNumber || '';
+      let accountName = tx.merchantAccountName || tx.accountName || tx.sellerAccountName || tx.sellerName || 'BOLD.NG Merchant';
+
+      const merchantUid = tx.sellerUid || tx.merchantId || tx.sellerId;
+      if ((!bankCode || !accountNumber) && merchantUid) {
+        const userSnap = await getDoc(doc(db, 'users', merchantUid));
+        if (userSnap.exists()) {
+          const u = userSnap.data();
+          bankCode = bankCode || u.bankCode || u.bankDetails?.bankCode || '';
+          accountNumber = accountNumber || u.accountNumber || u.bankDetails?.accountNumber || '';
+          accountName = accountName || u.accountName || u.bankDetails?.accountName || u.businessName || u.fullName || 'BOLD.NG Merchant';
+        }
+      }
+
+      if (!bankCode || !accountNumber) {
+        alert('Cannot send Paystack payout: this merchant has not saved a verified bank account and bank code in Seller Dashboard -> Settings yet.');
+        return;
+      }
+
+      const confirmed = window.confirm(
+        `Send ₦${netPayout.toLocaleString('en-NG')} via Paystack to:\n\n` +
+        `Account Name: ${accountName}\n` +
+        `Account Number: ${accountNumber}\n` +
+        `(Gross: ₦${grossAmount.toLocaleString('en-NG')} - 5% BOLD Fee: ₦${platformFee.toLocaleString('en-NG')})`
+      );
+      if (!confirmed) return;
+
+      // 2. Trigger Paystack Transfer via /api/payout
+      const res = await fetch('/api/payout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          txId: targetDocId,
+          amountNaira: netPayout,
+          bankCode,
+          accountNumber,
+          accountName,
+          reason: `BOLD.NG Payout - ${tx.title || targetDocId}`,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Paystack payout request failed.');
+      }
+
+      // 3. Mark order Completed in Firestore with Paystack transfer reference
       await updateDoc(doc(db, 'transactions', targetDocId), {
         status: 'Completed',
-        releasedAt: new Date().toISOString()
+        payoutStatus: data.status === 'otp' ? 'Pending Paystack OTP' : 'Paid via Paystack',
+        paystackTransferCode: data.transferCode || '',
+        paystackTransferRef: data.reference || '',
+        netPayoutAmount: netPayout,
+        platformFeeAmount: platformFee,
+        releasedAt: new Date().toISOString(),
       });
+
+      alert(
+        data.status === 'otp'
+          ? `Transfer initiated! Open Paystack Dashboard -> Transfers to enter your OTP (Ref: ${data.reference}).`
+          : `Payout of ₦${netPayout.toLocaleString('en-NG')} sent to ${accountName} (Ref: ${data.reference}).`
+      );
     } catch (err) {
       console.error('Error releasing escrow payout:', err);
-      alert('Failed to release escrow: ' + err.message);
+      alert('Payout failed: ' + err.message);
     } finally {
       setActionBusyId(null);
     }
