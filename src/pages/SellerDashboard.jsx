@@ -799,9 +799,9 @@ export default function SellerDashboard() {
         )}
 
         {activeTab === 'insights' && (() => {
-        const listings = Array.isArray(listings) ? listings : [];
-        const totalViews = listings.reduce((sum, it) => sum + Number(it.views || 0), 0);
-        const totalClicks = listings.reduce((sum, it) => sum + Number(it.clicks || 0), 0);
+        const insightListings = Array.isArray(listings) ? listings : [];
+        const totalViews = insightListings.reduce((sum, it) => sum + Number(it.views || 0), 0);
+        const totalClicks = insightListings.reduce((sum, it) => sum + Number(it.clicks || 0), 0);
         const avgCtr = totalViews > 0 ? ((totalClicks / totalViews) * 100).toFixed(1) : '0.0';
 
         return (
@@ -829,13 +829,13 @@ export default function SellerDashboard() {
                 </p>
               </div>
 
-              {listings.length === 0 ? (
+              {insightListings.length === 0 ? (
                 <div className="text-center py-10 text-slate-400 text-sm">
                   Upload a product or service to start tracking live engagement insights.
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {listings.map((item) => {
+                  {insightListings.map((item) => {
                     const views = Number(item.views || 0);
                     const clicks = Number(item.clicks || 0);
                     const ctr = views > 0 ? ((clicks / views) * 100).toFixed(1) : '0.0';
