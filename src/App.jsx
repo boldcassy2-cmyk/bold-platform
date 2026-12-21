@@ -145,6 +145,8 @@ function AppContent() {
 
   const [activeTxPayload, setActiveTxPayload] = useState(null);
   const [globalItems, setGlobalItems] = useState([]);
+  const [showNotifMenu, setShowNotifMenu] = useState(false);
+  const [notifLastReadAt, setNotifLastReadAt] = useState(() => Number(localStorage.getItem('bold_notif_read_at') || 0));
   const [globalTransactions, setGlobalTransactions] = useState([]);
   const [globalUsersList, setGlobalUsersList] = useState([]);
 
@@ -636,10 +638,91 @@ function AppContent() {
                       type="button"
                       onClick={() => setCurrentPage('signup')}
                       className="text-xs font-bold px-4 py-1.5 rounded-full bg-[#FF5A00] hover:bg-[#e05000] text-white cursor-pointer transition-colors ml-1"
-                    >
-                      Sign In
-                    </button>
+                    >Login / Sign Up</button>
                   )}
+                
+                  {/* Live Notification Bell (Messages & Order Updates) */}
+                  {currentUser && (() => {
+                    const myNotifs = (globalTransactions || [])
+                      .filter((t) =>
+                        t.buyerUid === currentUser.uid ||
+                        t.buyerEmail === currentUser.email ||
+                        t.sellerUid === currentUser.uid ||
+                        t.sellerId === currentUser.uid
+                      )
+                      .slice(0, 6)
+                      .map((t) => ({
+                        id: t.docId || t.id,
+                        title: t.title || 'Escrow Order Update',
+                        body: `Status: ${t.status || 'Active'} • ₦${Number(t.amount || t.price || 0).toLocaleString()}`,
+                        timeMs: t.updatedAt?.seconds ? t.updatedAt.seconds * 1000 : (t.createdAt?.seconds ? t.createdAt.seconds * 1000 : Date.now()),
+                        target: 'escrow',
+                      }));
+                    const unreadCount = myNotifs.filter((n) => n.timeMs > notifLastReadAt).length;
+
+                    return (
+                      <div id="bold_notif_bell" className="relative ml-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = !showNotifMenu;
+                            setShowNotifMenu(next);
+                            if (next) {
+                              const now = Date.now();
+                              setNotifLastReadAt(now);
+                              localStorage.setItem('bold_notif_read_at', String(now));
+                            }
+                          }}
+                          title="Notifications & Messages"
+                          className="relative p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 hover:text-white transition-colors cursor-pointer"
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                          </svg>
+                          {unreadCount > 0 && (
+                            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF5A00] text-white text-[10px] font-black flex items-center justify-center">
+                              {unreadCount}
+                            </span>
+                          )}
+                        </button>
+
+                        {showNotifMenu && (
+                          <div className="absolute right-0 mt-2 w-80 bg-[#0D152D] border border-white/10 rounded-2xl shadow-2xl p-3 z-50 space-y-2">
+                            <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                              <span className="text-xs font-black uppercase tracking-wider text-white">Notifications</span>
+                              <button
+                                type="button"
+                                onClick={() => { setShowNotifMenu(false); setCurrentPage('messages'); }}
+                                className="text-[11px] font-bold text-[#FF5A00] hover:underline cursor-pointer"
+                              >
+                                Open Messages &rarr;
+                              </button>
+                            </div>
+                            {myNotifs.length === 0 ? (
+                              <p className="text-xs text-slate-400 py-4 text-center">
+                                No new alerts yet. Order updates &amp; buyer reactions appear here.
+                              </p>
+                            ) : (
+                              <div className="max-h-64 overflow-y-auto space-y-1.5">
+                                {myNotifs.map((n) => (
+                                  <button
+                                    key={n.id}
+                                    type="button"
+                                    onClick={() => { setShowNotifMenu(false); setCurrentPage(n.target); }}
+                                    className="w-full text-left p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/5 transition-colors cursor-pointer"
+                                  >
+                                    <div className="text-xs font-bold text-white truncate">{n.title}</div>
+                                    <div className="text-[11px] text-slate-400 mt-0.5">{n.body}</div>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </nav>
               </div>
 

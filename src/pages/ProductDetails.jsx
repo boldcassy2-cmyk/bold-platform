@@ -1027,6 +1027,74 @@ export default function ProductDetails({
           </div>
         )}
       </div>
+    
+      {/* RELATED ITEMS SHOWCASE */}
+      {(() => {
+        const pool = Array.isArray(items) ? items : [];
+        const sameCat = pool.filter(
+          (it) =>
+            it &&
+            it.id !== product?.id &&
+            ((product?.subCategory && it.subCategory === product.subCategory) ||
+              (product?.category && it.category === product.category))
+        );
+        const relatedList = (sameCat.length >= 2 ? sameCat : pool.filter((it) => it && it.id !== product?.id)).slice(0, 8);
+        if (relatedList.length === 0) return null;
+
+        return (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 pb-12">
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <h3 className="text-lg sm:text-xl font-black text-white">Related Products &amp; Services</h3>
+                <p className="text-xs text-slate-400 mt-0.5">More listings similar to {product?.title}</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+              {relatedList.map((rel) => {
+                const thumb = (Array.isArray(rel.images) && rel.images[0]) || rel.image || rel.img || '';
+                return (
+                  <a
+                    key={rel.id}
+                    href={`/product/${rel.id}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      window.location.href = `/product/${rel.id}`;
+                    }}
+                    className="group bg-[#0D152D] border border-white/[0.06] hover:border-[#FF5A00]/50 rounded-2xl overflow-hidden transition-all flex flex-col"
+                  >
+                    <div className="aspect-square bg-[#060B19] overflow-hidden">
+                      {thumb && thumb.startsWith('http') ? (
+                        <img
+                          src={thumb}
+                          alt={rel.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-3xl text-slate-600">
+                          📦
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-3 space-y-1 flex-1 flex flex-col justify-between">
+                      <div className="text-xs font-bold text-white line-clamp-2 group-hover:text-[#FF5A00] transition-colors">
+                        {rel.title}
+                      </div>
+                      <div className="pt-1 flex items-center justify-between gap-2">
+                        <span className="text-sm font-black text-[#FF5A00]">
+                          ₦{Number(rel.price || 0).toLocaleString('en-NG')}
+                        </span>
+                        {rel.location && (
+                          <span className="text-[10px] text-slate-400 truncate max-w-[80px]">{rel.location}</span>
+                        )}
+                      </div>
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
