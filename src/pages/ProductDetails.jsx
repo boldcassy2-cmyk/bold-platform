@@ -473,6 +473,51 @@ export default function ProductDetails({
     }
   };
 
+  // Facebook-Style Listing Insights Tracker (Views, Clicks, Locations, Age Brackets)
+  const sanitizeKey = (val) => String(val || 'Unknown').replace(/[.#$/[\]]/g, '').trim().slice(0, 40) || 'Unknown';
+
+  const recordListingClick = React.useCallback(async () => {
+    if (!product?.id || !db) return;
+    try {
+      await updateDoc(doc(db, 'products', product.id), {
+        clicks: increment(1),
+      });
+    } catch (_) {}
+  }, [product?.id]);
+
+  React.useEffect(() => {
+    if (!product?.id || !db) return;
+    const sessionKey = `bold_viewed_${product.id}`;
+    if (sessionStorage.getItem(sessionKey)) return;
+    sessionStorage.setItem(sessionKey, '1');
+
+    (async () => {
+      try {
+        let viewerLoc = currentUser?.state || currentUser?.location || '';
+        if (!viewerLoc) {
+          try {
+            const res = await fetch('/api/geo');
+            if (res.ok) {
+              const geo = await res.json();
+              viewerLoc = geo.location || 'Nigeria';
+            }
+          } catch (_) {
+            viewerLoc = 'Nigeria';
+          }
+        }
+        const locKey = sanitizeKey(viewerLoc || 'Nigeria');
+        const ageKey = sanitizeKey(currentUser?.ageBracket || 'Guest / Unspecified');
+
+        await updateDoc(doc(db, 'products', product.id), {
+          views: increment(1),
+          [`analytics.locations.${locKey}`]: increment(1),
+          [`analytics.ageBrackets.${ageKey}`]: increment(1),
+          lastViewedAt: new Date().toISOString(),
+        });
+      } catch (_) {}
+    })();
+  }, [product?.id, currentUser?.uid]);
+
   // Universal Share Links
   const shareUrl = (() => {
     const base = `https://thebold.com.ng/product/${product.id || product.docId}`;

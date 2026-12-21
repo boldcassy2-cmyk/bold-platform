@@ -84,6 +84,7 @@ service cloud.firestore {
     // Public catalog read (works for storefront & api/product-og.mjs); strict write checks
     // =========================================================================
     match /products/{productId} {
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views', 'clicks', 'analytics', 'lastViewedAt']);
       allow read: if true;
 
       allow create: if isSignedIn()

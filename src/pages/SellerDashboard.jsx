@@ -555,6 +555,14 @@ export default function SellerDashboard() {
               Incoming Orders ({merchantOrders.length})
             </button>
             <button
+            onClick={() => setActiveTab('insights')}
+            className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+              activeTab === 'insights' ? 'bg-[#FF5A00] text-white shadow-lg' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Insights
+          </button>
+          <button
               onClick={() => setActiveTab('settings')}
               className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
                 activeTab === 'settings' ? 'bg-[#FF5A00] text-white shadow-lg' : 'text-slate-400 hover:text-white'
@@ -790,7 +798,123 @@ export default function SellerDashboard() {
           </div>
         )}
 
-        {activeTab === 'settings' && (
+        {activeTab === 'insights' && (() => {
+        const listings = Array.isArray(listings) ? listings : [];
+        const totalViews = listings.reduce((sum, it) => sum + Number(it.views || 0), 0);
+        const totalClicks = listings.reduce((sum, it) => sum + Number(it.clicks || 0), 0);
+        const avgCtr = totalViews > 0 ? ((totalClicks / totalViews) * 100).toFixed(1) : '0.0';
+
+        return (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="bg-[#0D152D] border border-white/[0.06] rounded-2xl p-5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Organic &amp; Ad Views</div>
+                <div className="text-3xl font-black text-white mt-1">{totalViews.toLocaleString()}</div>
+              </div>
+              <div className="bg-[#0D152D] border border-white/[0.06] rounded-2xl p-5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Listing Clicks</div>
+                <div className="text-3xl font-black text-[#FF5A00] mt-1">{totalClicks.toLocaleString()}</div>
+              </div>
+              <div className="bg-[#0D152D] border border-white/[0.06] rounded-2xl p-5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Click-Through Rate (CTR)</div>
+                <div className="text-3xl font-black text-emerald-400 mt-1">{avgCtr}%</div>
+              </div>
+            </div>
+
+            <div className="bg-[#0D152D] border border-white/[0.06] rounded-3xl p-6 space-y-4">
+              <div>
+                <h3 className="text-lg font-black text-white">Listing Engagement &amp; Audience Insights</h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Live views, clicks, viewer locations, and age brackets for all your products &amp; services (organic &amp; sponsored).
+                </p>
+              </div>
+
+              {listings.length === 0 ? (
+                <div className="text-center py-10 text-slate-400 text-sm">
+                  Upload a product or service to start tracking live engagement insights.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {listings.map((item) => {
+                    const views = Number(item.views || 0);
+                    const clicks = Number(item.clicks || 0);
+                    const ctr = views > 0 ? ((clicks / views) * 100).toFixed(1) : '0.0';
+                    const locEntries = Object.entries(item.analytics?.locations || {}).sort((a, b) => b[1] - a[1]).slice(0, 4);
+                    const ageEntries = Object.entries(item.analytics?.ageBrackets || {}).sort((a, b) => b[1] - a[1]);
+
+                    return (
+                      <div key={item.id} className="p-4 sm:p-5 rounded-2xl bg-[#060B19]/80 border border-white/[0.06] space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div>
+                            <div className="text-sm font-black text-white">{item.title}</div>
+                            <div className="text-[11px] text-slate-400">
+                              {item.category || 'Listing'} &middot; ₦{Number(item.price || 0).toLocaleString('en-NG')}
+                              {item.isSponsored ? ' • Sponsored' : ' • Organic'}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3 text-xs">
+                            <span className="px-3 py-1 rounded-lg bg-white/5 text-white font-bold">{views.toLocaleString()} Views</span>
+                            <span className="px-3 py-1 rounded-lg bg-[#FF5A00]/15 text-[#FF5A00] font-bold">{clicks.toLocaleString()} Clicks</span>
+                            <span className="px-3 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 font-bold">{ctr}% CTR</span>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-white/5">
+                          <div className="space-y-2">
+                            <div className="text-[11px] font-black uppercase tracking-wider text-slate-400">Top Viewer Locations</div>
+                            {locEntries.length === 0 ? (
+                              <div className="text-xs text-slate-500">No location data recorded yet.</div>
+                            ) : (
+                              locEntries.map(([loc, count]) => {
+                                const pct = views > 0 ? Math.min(100, Math.round((count / views) * 100)) : 0;
+                                return (
+                                  <div key={loc} className="space-y-1">
+                                    <div className="flex justify-between text-xs text-slate-300">
+                                      <span>{loc}</span>
+                                      <span className="font-mono text-slate-400">{count} ({pct}%)</span>
+                                    </div>
+                                    <div className="h-1.5 w-full rounded-full bg-white/5 overflow-hidden">
+                                      <div className="h-full bg-blue-500 rounded-full" style={{ width: `${pct}%` }} />
+                                    </div>
+                                  </div>
+                                );
+                              })
+                            )}
+                          </div>
+
+                          <div className="space-y-2">
+                            <div className="text-[11px] font-black uppercase tracking-wider text-slate-400">Viewer Age Brackets</div>
+                            {ageEntries.length === 0 ? (
+                              <div className="text-xs text-slate-500">No age bracket data recorded yet.</div>
+                            ) : (
+                              ageEntries.map(([bracket, count]) => {
+                                const pct = views > 0 ? Math.min(100, Math.round((count / views) * 100)) : 0;
+                                return (
+                                  <div key={bracket} className="space-y-1">
+                                    <div className="flex justify-between text-xs text-slate-300">
+                                      <span>{bracket}</span>
+                                      <span className="font-mono text-slate-400">{count} ({pct}%)</span>
+                                    </div>
+                                    <div className="h-1.5 w-full rounded-full bg-white/5 overflow-hidden">
+                                      <div className="h-full bg-[#FF5A00] rounded-full" style={{ width: `${pct}%` }} />
+                                    </div>
+                                  </div>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {activeTab === 'settings' && (
           <div className="max-w-2xl mx-auto space-y-6">
             <div className="bg-[#0D152D] p-8 rounded-[2rem] border border-white/[0.04] shadow-2xl">
               <h2 className="text-2xl font-black text-white mb-2 flex items-center gap-3">
