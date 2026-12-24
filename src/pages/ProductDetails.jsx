@@ -868,6 +868,41 @@ export default function ProductDetails({
                         <MessageSquare size={16} className="text-[#FF5A00]" /> Chat Seller
                       </button>
                     </div>
+                    {/* 3-Step BOLD-ESCROW Buyer Protection Strip */}
+                    <div className="mt-3 rounded-2xl border border-[#0B132B]/10 bg-[#0B132B]/[0.03] p-3.5">
+                      <div className="flex items-center justify-between gap-2 mb-2.5">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#0B132B]">
+                          <ShieldCheck size={15} className="text-[#FF5A00]" />
+                          BOLD-ESCROW Buyer Protection
+                        </span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          48-Hr Inspection
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div className="flex items-start gap-2 bg-white rounded-xl p-2.5 border border-slate-100">
+                          <span className="w-5 h-5 rounded-full bg-[#FF5A00] text-white text-[10px] font-black flex items-center justify-center shrink-0 mt-0.5">1</span>
+                          <div>
+                            <p className="text-[11px] font-black text-[#0B132B] leading-tight">Pay into Escrow</p>
+                            <p className="text-[10px] text-slate-500 leading-snug mt-0.5">Bold.ng holds your money safely—never sent straight to the seller.</p>
+                          </div>
+                        </div>
+                        <div className="flex items-start gap-2 bg-white rounded-xl p-2.5 border border-slate-100">
+                          <span className="w-5 h-5 rounded-full bg-[#0B132B] text-white text-[10px] font-black flex items-center justify-center shrink-0 mt-0.5">2</span>
+                          <div>
+                            <p className="text-[11px] font-black text-[#0B132B] leading-tight">Receive &amp; Inspect</p>
+                            <p className="text-[10px] text-slate-500 leading-snug mt-0.5">Check your item within 48 hours to confirm it matches the listing.</p>
+                          </div>
+                        </div>
+                        <div className="flex items-start gap-2 bg-white rounded-xl p-2.5 border border-slate-100">
+                          <span className="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-black flex items-center justify-center shrink-0 mt-0.5">3</span>
+                          <div>
+                            <p className="text-[11px] font-black text-[#0B132B] leading-tight">Confirm &amp; Release</p>
+                            <p className="text-[10px] text-slate-500 leading-snug mt-0.5">Seller gets paid only after you approve—or get a full refund.</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </>
                 )}
               </div>
