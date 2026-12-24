@@ -28,6 +28,7 @@ const BuyerSellerChat = lazy(() => import('./pages/market/BuyerSellerChat'));
 const ProductDetails = lazy(() => import('./pages/ProductDetails'));
 const InfoPage = lazy(() => import('./pages/InfoPage'));
 const Terms = lazy(() => import('./pages/Terms'));
+const Blog = lazy(() => import('./pages/Blog'));
 
 const PRIMARY_DOMAIN = 'https://thebold.com.ng';
 
@@ -100,6 +101,7 @@ function AppContent() {
   const setCurrentPage = useCallback((pageId) => {
     const routeMap = {
       'home': '/',
+      'blog': '/blog',
       'signup': '/signup',
       'dashboard': '/dashboard',
       'promotions': '/promotions',
@@ -801,6 +803,8 @@ function AppContent() {
               <Route path="/cart" element={<CartSummaryPage cartItems={cartItems} setCartItems={setCartItems} setCurrentPage={setCurrentPage} setTransactions={setGlobalTransactions} onProceedToEscrow={() => { logAppActivity(currentUser, 'PROCEED_CART_TO_CHECKOUT', { itemsCount: cartItems.length }); setActiveTxPayload(null); setCurrentPage('escrow-checkout'); }} />} />
               <Route path="/info/:slug" element={<InfoPage setCurrentPage={setCurrentPage} />} />
               <Route path="/terms" element={<Terms />} />
+              <Route path="/blog" element={<Blog />} />
+              <Route path="/blog/:slug" element={<Blog />} />
           <Route path="/store/:slug" element={<Storefront items={globalItems} mode="merchant" />} />
           <Route path="/seller/:slug" element={<Storefront items={globalItems} mode="solo" />} />
 

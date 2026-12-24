@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import CeoBlogManager from '../components/CeoBlogManager';
 import { db } from '../firebase';
 import { collection, onSnapshot, doc, updateDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import AdminActivityMonitor from './AdminActivityMonitor';
@@ -497,6 +498,14 @@ export default function CeoDashboard({
             }`}
           >
             <DollarSign size={14} /> Ad Reviews ({adCampaigns.filter(a => a.adStatus === 'pending').length})
+          </button>
+          <button
+            onClick={() => setActiveTab('blog')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${
+              activeTab === 'blog' ? 'bg-[#FF5A00] text-white shadow-lg' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Blog Manager
           </button>
 
           <button
@@ -1042,6 +1051,7 @@ export default function CeoDashboard({
         )}
 
         {/* TAB 5: AD APPROVALS & LIVE PERFORMANCE MONITOR */}
+        {activeTab === 'blog' && <CeoBlogManager />}
         {activeTab === 'ads' && (() => {
           const nowMs = Date.now();
           const enrichedAds = adCampaigns.map((entry) => {
