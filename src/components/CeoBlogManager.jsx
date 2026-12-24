@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { BookOpen, ExternalLink, Pencil, PlusCircle, Trash2 } from 'lucide-react';
+import { BookOpen, ExternalLink, Film, Image as ImageIcon, Pencil, PlusCircle, Trash2, UploadCloud } from 'lucide-react';
 
 const CATEGORIES = ['Buying Guides', 'Safe Shopping', 'Seller Tips', 'BOLD.NG News'];
+const CLOUDINARY_CLOUD_NAME = 'rylkihnc';
+const CLOUDINARY_UPLOAD_PRESET = 'Bold_ng_page';
 
 function makeSlug(text) {
   return String(text || '')
@@ -18,10 +20,13 @@ export default function CeoBlogManager() {
   const [posts, setPosts] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
 
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Buying Guides');
   const [coverImage, setCoverImage] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
   const [excerpt, setExcerpt] = useState('');
   const [productUrl, setProductUrl] = useState('');
   const [content, setContent] = useState('');
@@ -34,11 +39,57 @@ export default function CeoBlogManager() {
     return () => unsub();
   }, []);
 
+  const uploadToCloudinary = async (file, resourceType = 'image') => {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+    fd.append('cloud_name', CLOUDINARY_CLOUD_NAME);
+
+    const res = await fetch(
+      `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/${resourceType}/upload`,
+      { method: 'POST', body: fd }
+    );
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || 'Cloudinary upload failed');
+    return data.secure_url;
+  };
+
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImage(true);
+    try {
+      const url = await uploadToCloudinary(file, 'image');
+      setCoverImage(url);
+    } catch (err) {
+      alert('Image upload failed: ' + err.message);
+    } finally {
+      setUploadingImage(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleVideoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingVideo(true);
+    try {
+      const url = await uploadToCloudinary(file, 'video');
+      setVideoUrl(url);
+    } catch (err) {
+      alert('Video upload failed: ' + err.message);
+    } finally {
+      setUploadingVideo(false);
+      e.target.value = '';
+    }
+  };
+
   const resetForm = () => {
     setEditingId(null);
     setTitle('');
     setCategory('Buying Guides');
     setCoverImage('');
+    setVideoUrl('');
     setExcerpt('');
     setProductUrl('');
     setContent('');
@@ -49,6 +100,7 @@ export default function CeoBlogManager() {
     setTitle(post.title || '');
     setCategory(post.category || 'Buying Guides');
     setCoverImage(post.coverImage || '');
+    setVideoUrl(post.videoUrl || '');
     setExcerpt(post.excerpt || '');
     setProductUrl(post.productUrl || '');
     setContent(post.content || '');
@@ -69,6 +121,7 @@ export default function CeoBlogManager() {
         slug: makeSlug(title) || `post-${Date.now()}`,
         category,
         coverImage: coverImage.trim(),
+        videoUrl: videoUrl.trim(),
         excerpt: excerpt.trim() || content.trim().slice(0, 150),
         productUrl: productUrl.trim(),
         content: content.trim(),
@@ -150,17 +203,91 @@ export default function CeoBlogManager() {
             </div>
           </div>
 
+          {/* COVER IMAGE UPLOAD + URL */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-400 mb-1">Cover Image URL (optional)</label>
+            <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                  <ImageIcon size={14} className="text-[#FF5A00]" /> Cover Photo (Upload or URL)
+                </label>
+                <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-[#FF5A00] hover:bg-orange-600 text-white text-xs font-bold inline-flex items-center gap-1.5">
+                  <UploadCloud size={13} />
+                  {uploadingImage ? 'Uploading...' : 'Upload Photo'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageUpload}
+                    disabled={uploadingImage}
+                    className="hidden"
+                  />
+                </label>
+              </div>
               <input
                 type="url"
                 value={coverImage}
                 onChange={(e) => setCoverImage(e.target.value)}
-                placeholder="https://..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm"
+                placeholder="Or paste direct image URL (https://...)"
+                className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs"
               />
+              {coverImage && (
+                <div className="relative">
+                  <img
+                    src={coverImage}
+                    alt="Cover preview"
+                    className="h-28 w-full object-cover rounded-lg border border-slate-700"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setCoverImage('')}
+                    className="absolute top-1.5 right-1.5 px-2 py-0.5 rounded bg-black/70 text-white text-[10px] font-bold"
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
             </div>
+
+            {/* VIDEO UPLOAD + YOUTUBE URL */}
+            <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                  <Film size={14} className="text-[#FF5A00]" /> Video (Upload MP4 or YouTube URL)
+                </label>
+                <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold inline-flex items-center gap-1.5">
+                  <UploadCloud size={13} />
+                  {uploadingVideo ? 'Uploading...' : 'Upload Video'}
+                  <input
+                    type="file"
+                    accept="video/*"
+                    onChange={handleVideoUpload}
+                    disabled={uploadingVideo}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              <input
+                type="url"
+                value={videoUrl}
+                onChange={(e) => setVideoUrl(e.target.value)}
+                placeholder="Paste YouTube link or uploaded video URL..."
+                className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs"
+              />
+              {videoUrl && (
+                <div className="flex items-center justify-between text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-800/50 rounded-lg px-2.5 py-1.5">
+                  <span className="truncate pr-2">Video attached: {videoUrl}</span>
+                  <button
+                    type="button"
+                    onClick={() => setVideoUrl('')}
+                    className="text-red-300 hover:text-red-200 font-bold shrink-0"
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-400 mb-1">Featured Product Link (optional)</label>
               <input
@@ -171,17 +298,16 @@ export default function CeoBlogManager() {
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm"
               />
             </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-400 mb-1">Short Summary / Excerpt (optional)</label>
-            <input
-              type="text"
-              value={excerpt}
-              onChange={(e) => setExcerpt(e.target.value)}
-              placeholder="1-2 sentence hook shown on the blog feed..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm"
-            />
+            <div>
+              <label className="block text-xs font-bold text-slate-400 mb-1">Short Summary / Excerpt (optional)</label>
+              <input
+                type="text"
+                value={excerpt}
+                onChange={(e) => setExcerpt(e.target.value)}
+                placeholder="1-2 sentence hook shown on the blog feed..."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm"
+              />
+            </div>
           </div>
 
           <div>
@@ -199,7 +325,7 @@ export default function CeoBlogManager() {
           <div className="flex items-center gap-3">
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || uploadingImage || uploadingVideo}
               className="px-5 py-2.5 rounded-xl bg-[#FF5A00] hover:bg-orange-600 text-white font-bold text-sm disabled:opacity-50"
             >
               {saving ? 'Saving...' : editingId ? 'Update Article' : 'Publish to Blog'}
@@ -228,11 +354,21 @@ export default function CeoBlogManager() {
           <div className="divide-y divide-slate-800">
             {posts.map((post) => (
               <div key={post.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="font-bold text-white text-sm">{post.title}</p>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    {post.category} • {post.createdAt ? new Date(post.createdAt).toLocaleDateString('en-NG') : ''}
-                  </p>
+                <div className="flex items-center gap-3">
+                  {post.coverImage ? (
+                    <img src={post.coverImage} alt={post.title} className="w-12 h-12 rounded-lg object-cover border border-slate-700" />
+                  ) : (
+                    <div className="w-12 h-12 rounded-lg bg-slate-800 flex items-center justify-center text-[10px] font-black text-orange-400">
+                      BOLD
+                    </div>
+                  )}
+                  <div>
+                    <p className="font-bold text-white text-sm">{post.title}</p>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      {post.category} • {post.createdAt ? new Date(post.createdAt).toLocaleDateString('en-NG') : ''}
+                      {post.videoUrl ? ' • Has Video' : ''}
+                    </p>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <a

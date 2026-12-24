@@ -2,9 +2,29 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { db } from '../firebase';
-import { ArrowLeft, BookOpen, Calendar, ExternalLink, Share2, Tag } from 'lucide-react';
+import { ArrowLeft, BookOpen, Calendar, ExternalLink, Film, Share2, Tag } from 'lucide-react';
 
 const CATEGORIES = ['All', 'Buying Guides', 'Safe Shopping', 'Seller Tips', 'BOLD.NG News'];
+
+function getYouTubeEmbedUrl(url) {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    if (u.hostname.includes('youtu.be')) {
+      return `https://www.youtube.com/embed/${u.pathname.slice(1)}`;
+    }
+    if (u.hostname.includes('youtube.com')) {
+      if (u.pathname.startsWith('/shorts/')) {
+        return `https://www.youtube.com/embed/${u.pathname.split('/')[2]}`;
+      }
+      const v = u.searchParams.get('v');
+      if (v) return `https://www.youtube.com/embed/${v}`;
+    }
+  } catch (e) {
+    return null;
+  }
+  return null;
+}
 
 export default function Blog() {
   const { slug } = useParams();
@@ -68,6 +88,8 @@ export default function Blog() {
       );
     }
 
+    const ytEmbed = getYouTubeEmbedUrl(post.videoUrl);
+
     return (
       <div className="min-h-screen bg-slate-50 pb-16">
         <div className="bg-[#0B132B] text-white py-10 px-4">
@@ -98,9 +120,33 @@ export default function Blog() {
               <img
                 src={post.coverImage}
                 alt={post.title}
-                className="w-full max-h-[420px] object-cover"
+                className="w-full max-h-[440px] object-cover"
               />
             )}
+
+            {post.videoUrl && (
+              <div className="p-4 md:p-6 bg-slate-950">
+                {ytEmbed ? (
+                  <div className="aspect-video w-full rounded-xl overflow-hidden">
+                    <iframe
+                      src={ytEmbed}
+                      title={post.title}
+                      className="w-full h-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  </div>
+                ) : (
+                  <video
+                    src={post.videoUrl}
+                    controls
+                    playsInline
+                    className="w-full max-h-[460px] rounded-xl bg-black"
+                  />
+                )}
+              </div>
+            )}
+
             <div className="p-6 md:p-10">
               <div className="prose max-w-none text-slate-700 leading-relaxed whitespace-pre-line text-base md:text-lg">
                 {post.content}
@@ -196,17 +242,24 @@ export default function Blog() {
                 to={`/blog/${post.slug || post.id}`}
                 className="group bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col"
               >
-                {post.coverImage ? (
-                  <img
-                    src={post.coverImage}
-                    alt={post.title}
-                    className="h-48 w-full object-cover group-hover:scale-[1.02] transition"
-                  />
-                ) : (
-                  <div className="h-48 w-full bg-[#0B132B] flex items-center justify-center text-orange-400 font-black text-xl">
-                    BOLD.NG
-                  </div>
-                )}
+                <div className="relative h-48 w-full bg-[#0B132B]">
+                  {post.coverImage ? (
+                    <img
+                      src={post.coverImage}
+                      alt={post.title}
+                      className="h-48 w-full object-cover group-hover:scale-[1.02] transition"
+                    />
+                  ) : (
+                    <div className="h-48 w-full flex items-center justify-center text-orange-400 font-black text-xl">
+                      BOLD.NG
+                    </div>
+                  )}
+                  {post.videoUrl && (
+                    <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/75 text-white text-xs font-bold inline-flex items-center gap-1">
+                      <Film size={12} className="text-[#FF5A00]" /> Video
+                    </span>
+                  )}
+                </div>
                 <div className="p-5 flex-1 flex flex-col">
                   <div className="flex items-center gap-2 text-xs text-slate-500 mb-2">
                     <span className="inline-flex items-center gap-1 text-[#FF5A00] font-bold">
