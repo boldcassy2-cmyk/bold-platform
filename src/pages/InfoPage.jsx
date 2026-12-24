@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 
 const INFO_CONTENT = {
@@ -351,6 +351,12 @@ export default function InfoPage({ setCurrentPage }) {
               >
                 WhatsApp Support
               </a>
+           <a
+             href="mailto:support@thebold.com.ng?subject=Bold.ng%20Support%20Request"
+             className="bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-4 py-3 rounded-xl transition"
+           >
+             Email Support
+           </a>
             </div>
           </div>
         </main>
