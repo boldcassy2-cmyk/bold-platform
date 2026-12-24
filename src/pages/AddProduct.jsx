@@ -317,6 +317,37 @@ export default function AddProduct({ currentUser }) {
       alert("Anti-Fraud Security: Please upload at least 1 photo (up to " + MAX_IMAGES + " photos) of the item or service.");
       return;
     }
+    // LISTING QUALITY RULES (Standard Marketplace Enforcement)
+    const cleanTitle = title.trim();
+    const cleanDesc = description.trim();
+    const numericPrice = Number(String(price).replace(/[^0-9.]/g, ''));
+    const numericOriginal = originalPrice ? Number(String(originalPrice).replace(/[^0-9.]/g, '')) : 0;
+    const dmPriceRegex = /\b(dm|inbox|call|whatsapp)\s*(me\s*)?(for|4)\s*price\b/i;
+
+    if (cleanTitle.length < 5) {
+      alert("Listing Quality: Please enter a clear product or service title (at least 5 characters).");
+      return;
+    }
+    if (!Number.isFinite(numericPrice) || numericPrice < 500) {
+      alert("Listing Quality: Please enter a real price of at least ₦500 (no ₦0 or placeholder prices).");
+      return;
+    }
+    if (numericOriginal > 0 && numericOriginal <= numericPrice) {
+      alert("Listing Quality: Old / Original Price must be higher than your current selling price.");
+      return;
+    }
+    if (dmPriceRegex.test(cleanTitle) || dmPriceRegex.test(cleanDesc)) {
+      alert("Listing Quality: Please display your real price directly—'DM/Call for price' listings are not allowed on Bold.ng.");
+      return;
+    }
+    if (cleanDesc.length < 20) {
+      alert("Listing Quality: Please add a fuller description (at least 20 characters) covering specs, condition, or what is included.");
+      return;
+    }
+    if (!condition) {
+      alert("Listing Quality: Please select a valid Condition / Type for your listing.");
+      return;
+    }
 
     setLoading(true);
 
@@ -545,7 +576,7 @@ export default function AddProduct({ currentUser }) {
               </label>
               <input
                 type="number"
-                min="0"
+                min="500"
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
                 required
@@ -572,7 +603,7 @@ export default function AddProduct({ currentUser }) {
               </div>
               <input
                 type="range"
-                min="0"
+                min="500"
                 max="25"
                 step="1"
                 value={affiliateCommission}
