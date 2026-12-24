@@ -50,11 +50,11 @@ export default function Navbar({ currentPage, setCurrentPage }) {
         {/* Brand Logo */}
         <button 
           onClick={() => setCurrentPage('home')} 
-          className="text-2xl font-black tracking-wider text-white bg-transparent border-none cursor-pointer outline-none shrink-0"
+          className="flex items-center gap-2 text-2xl font-black tracking-wider text-white bg-transparent border-none cursor-pointer outline-none shrink-0"
 
         >
 
-          BOLD<span className="text-[#FF5A00]">.ng</span>
+          <img src="/bold-logo.png" alt="Bold.ng" className="w-8 h-8 rounded-lg object-cover shrink-0" /><span>BOLD<span className="text-[#FF5A00]">.ng</span></span>
         </button>
         <button 
   onClick={() => onNavigate('admin-activity')}

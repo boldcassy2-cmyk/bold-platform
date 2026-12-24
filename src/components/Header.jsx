@@ -26,7 +26,7 @@ export default function Header({ user, onOpenAuth, cartCount = 0 }) {
         {/* Brand Logo */}
         <div className="flex items-center gap-3">
           <a href="/" className="text-2xl font-black tracking-tight text-gray-900 flex items-center gap-1">
-            Bold<span className="text-orange-600">.ng</span>
+            <img src="/bold-logo.png" alt="Bold.ng" className="w-8 h-8 rounded-lg object-cover shrink-0" /><span>Bold<span className="text-orange-600">.ng</span></span>
           </a>
         </div>
 
