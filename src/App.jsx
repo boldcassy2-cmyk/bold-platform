@@ -510,6 +510,7 @@ function AppContent() {
   let HEADER_NAV = [
     { id: 'home', label: 'Home' },
     { id: 'marketplace', label: 'Discover Stores' },
+    { id: 'blog', label: 'Blog' },
   ];
 
   if (currentUser) {

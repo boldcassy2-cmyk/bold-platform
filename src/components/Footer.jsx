@@ -30,6 +30,10 @@ export default function Footer({ setCurrentPage }) {
                 </button>
               </li>
               <li>
+                <button onClick={() => setCurrentPage('blog')} className="hover:text-[#FF5A00] transition text-left cursor-pointer">
+                  BOLD.NG Blog</button>
+              </li>
+              <li>
                 <button onClick={() => setCurrentPage('academy')} className="hover:text-[#FF5A00] transition text-left cursor-pointer">
                   Careers & Academy
                 </button>
