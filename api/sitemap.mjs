@@ -1,5 +1,5 @@
-﻿const PROJECT_ID = 'bold-ng-platform-e77d1';
-const SITE_URL = 'https://www.thebold.com.ng';
+const PROJECT_ID = 'bold-ng-platform-e77d1';
+const SITE_URL = 'https://thebold.com.ng';
 
 function escapeXml(str = '') {
   return String(str)

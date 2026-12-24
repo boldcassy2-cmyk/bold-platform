@@ -9,4 +9,4 @@ Disallow: /cart
 Disallow: /dashboard
 Disallow: /seller-dashboard
 
-Sitemap: https://www.thebold.com.ng/sitemap.xml
+Sitemap: https://thebold.com.ng/sitemap.xml
