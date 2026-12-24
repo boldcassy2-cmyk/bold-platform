@@ -33,7 +33,7 @@ const INFO_CONTENT = {
     highlights: [
       { title: 'Bold.ng Unveils Dual-Model Marketplace for Nigeria', desc: 'Combining Amazon-style Escrow protection for Verified Merchants with Jiji-style direct WhatsApp commerce for Solo Sellers.' },
       { title: 'Zero-Commission Founding Merchant Program', desc: 'Early verified businesses enjoy 0% platform commission during our launch window to accelerate digital adoption across Lagos and beyond.' },
-      { title: 'Press & Partnership Desk', desc: 'For founder interviews, high-resolution brand kits, or media partnerships, contact boldcassy2@gmail.com.' }
+      { title: 'Press & Partnership Desk', desc: 'For founder interviews, high-resolution brand kits, or media partnerships, contact support@thebold.com.ng.' }
     ],
     ctaLabel: 'Visit Marketplace',
     ctaPage: 'marketplace'
@@ -164,7 +164,7 @@ const INFO_CONTENT = {
     subtitle: 'Need help with an Escrow order, merchant verification, or account setup? Our Lagos support desk is ready.',
     highlights: [
       { title: 'WhatsApp Live Support Desk', desc: 'Chat directly with a Bold.ng support specialist for fast assistance with active orders or vendor onboarding.' },
-      { title: 'Email Support & Disputes', desc: 'Reach our resolution team at boldcassy2@gmail.com with your Order ID or registered email address.' },
+      { title: 'Email Support & Disputes', desc: 'Reach our resolution team at support@thebold.com.ng with your Order ID or registered email address.' },
       { title: 'Safety Reminder', desc: 'Bold.ng staff will NEVER ask for your password, PIN, or OTP via phone call or WhatsApp.' }
     ],
     ctaLabel: 'Back to Marketplace',
@@ -358,4 +358,5 @@ export default function InfoPage({ setCurrentPage }) {
     </div>
   );
 }
+
 
