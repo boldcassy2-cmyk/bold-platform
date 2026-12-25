@@ -25,7 +25,7 @@
           "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|TelegramBot|Discordbot|Slackbot|Pinterest).*"
         }
       ],
-      "destination": "/api/blog-og?slug=:slug"
+      "destination": "/api/product-og?type=blog&slug=:slug"
     },
     {
       "source": "/((?!api/).*)",
