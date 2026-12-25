@@ -75,7 +75,7 @@ export default async function handler(req, res) {
         if (postImg && postImg.startsWith('http')) {
           image =
             postImg.includes('res.cloudinary.com') && postImg.includes('/upload/')
-              ? postImg.replace('/upload/', '/upload/w_1200,h_630,c_limit,q_auto,f_jpg/')
+              ? postImg.replace('/upload/', '/upload/w_600,h_315,c_limit,q_auto:eco,f_jpg/')
               : postImg;
         }
       }
@@ -132,6 +132,10 @@ export default async function handler(req, res) {
   <meta property="og:title" content="${escapeHtml(title)}" />
   <meta property="og:description" content="${escapeHtml(description)}" />
   <meta property="og:image" content="${escapeHtml(image)}" />
+  <meta property="og:image:secure_url" content="${escapeHtml(image)}" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="600" />
+  <meta property="og:image:height" content="315" />
   <meta property="og:url" content="${escapeHtml(pageUrl)}" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${escapeHtml(title)}" />
