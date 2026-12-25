@@ -1,5 +1,5 @@
 import { formatConditionLabel } from '../data/subcategorySpecs';
-﻿import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { doc, getDoc, updateDoc, increment } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -271,7 +271,7 @@ export default function ProductDetails({
 
     const prodId = product.id || product.docId;
     const priceNum = Number(product.price || 0);
-    const formattedPrice = `₦${priceNum.toLocaleString('en-NG')}`;
+    const formattedPrice = `â‚¦${priceNum.toLocaleString('en-NG')}`;
     const loc = product.location || product.adTargetLocation || 'Nigeria';
     const canonicalUrl = `https://thebold.com.ng/product/${prodId}`;
     const coverImg =
@@ -280,7 +280,7 @@ export default function ProductDetails({
       (product.img?.startsWith('http') ? product.img : 'https://thebold.com.ng/bold-hq.jpg');
 
     const prevTitle = document.title;
-    document.title = `${product.title} â€“ ${formattedPrice} in ${loc} | Bold.ng`;
+    document.title = `${product.title} Ã¢â‚¬â€œ ${formattedPrice} in ${loc} | Bold.ng`;
 
     const descText = (
       product.description ||
@@ -351,13 +351,74 @@ export default function ProductDetails({
     ldScript.textContent = JSON.stringify(jsonLd);
 
     return () => {
-      document.title = prevTitle || 'Bold.ng â€“ Buy & Sell Safely in Nigeria';
+      document.title = prevTitle || 'Bold.ng Ã¢â‚¬â€œ Buy & Sell Safely in Nigeria';
       if (metaDesc && prevDesc) metaDesc.setAttribute('content', prevDesc);
       if (canonicalLink && prevCanonical) canonicalLink.setAttribute('href', prevCanonical);
       const existingScript = document.getElementById(scriptId);
       if (existingScript) existingScript.remove();
     };
   }, [product]);
+
+  // Capture ?ref= affiliate code (30-day attribution window)
+  React.useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const refCode = params.get('ref');
+      if (refCode && refCode.trim()) {
+        const payload = {
+          code: refCode.trim(),
+          productId: product?.id || null,
+          expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
+        };
+        localStorage.setItem('bold_affiliate_ref', JSON.stringify(payload));
+      }
+    } catch (_) {}
+  }, [product?.id]);
+
+  // Facebook-Style Listing Insights Tracker (Views, Clicks, Locations, Age Brackets)
+  const sanitizeKey = (val) => String(val || 'Unknown').replace(/[.#$/[\]]/g, '').trim().slice(0, 40) || 'Unknown';
+
+  const recordListingClick = React.useCallback(async () => {
+    if (!product?.id || !db) return;
+    try {
+      await updateDoc(doc(db, 'products', product.id), {
+        clicks: increment(1),
+      });
+    } catch (_) {}
+  }, [product?.id]);
+
+  React.useEffect(() => {
+    if (!product?.id || !db) return;
+    const sessionKey = `bold_viewed_${product.id}`;
+    if (sessionStorage.getItem(sessionKey)) return;
+    sessionStorage.setItem(sessionKey, '1');
+
+    (async () => {
+      try {
+        let viewerLoc = currentUser?.state || currentUser?.location || '';
+        if (!viewerLoc) {
+          try {
+            const res = await fetch('/api/geo');
+            if (res.ok) {
+              const geo = await res.json();
+              viewerLoc = geo.location || 'Nigeria';
+            }
+          } catch (_) {
+            viewerLoc = 'Nigeria';
+          }
+        }
+        const locKey = sanitizeKey(viewerLoc || 'Nigeria');
+        const ageKey = sanitizeKey(currentUser?.ageBracket || 'Guest / Unspecified');
+
+        await updateDoc(doc(db, 'products', product.id), {
+          views: increment(1),
+          [`analytics.locations.${locKey}`]: increment(1),
+          [`analytics.ageBrackets.${ageKey}`]: increment(1),
+          lastViewedAt: new Date().toISOString(),
+        });
+      } catch (_) {}
+    })();
+  }, [product?.id, currentUser?.uid]);
 
   if (loading) {
     return (
@@ -446,21 +507,6 @@ export default function ProductDetails({
       )}`
     : null;
 
-  // Capture ?ref= affiliate code (30-day attribution window)
-  React.useEffect(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const refCode = params.get('ref');
-      if (refCode && refCode.trim()) {
-        const payload = {
-          code: refCode.trim(),
-          productId: product?.id || null,
-          expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
-        };
-        localStorage.setItem('bold_affiliate_ref', JSON.stringify(payload));
-      }
-    } catch (_) {}
-  }, [product?.id]);
 
   const affiliateRate = Number(product?.affiliateCommission || 0);
   const isAffiliateEligible = affiliateRate > 0;
@@ -481,50 +527,6 @@ export default function ProductDetails({
     }
   };
 
-  // Facebook-Style Listing Insights Tracker (Views, Clicks, Locations, Age Brackets)
-  const sanitizeKey = (val) => String(val || 'Unknown').replace(/[.#$/[\]]/g, '').trim().slice(0, 40) || 'Unknown';
-
-  const recordListingClick = React.useCallback(async () => {
-    if (!product?.id || !db) return;
-    try {
-      await updateDoc(doc(db, 'products', product.id), {
-        clicks: increment(1),
-      });
-    } catch (_) {}
-  }, [product?.id]);
-
-  React.useEffect(() => {
-    if (!product?.id || !db) return;
-    const sessionKey = `bold_viewed_${product.id}`;
-    if (sessionStorage.getItem(sessionKey)) return;
-    sessionStorage.setItem(sessionKey, '1');
-
-    (async () => {
-      try {
-        let viewerLoc = currentUser?.state || currentUser?.location || '';
-        if (!viewerLoc) {
-          try {
-            const res = await fetch('/api/geo');
-            if (res.ok) {
-              const geo = await res.json();
-              viewerLoc = geo.location || 'Nigeria';
-            }
-          } catch (_) {
-            viewerLoc = 'Nigeria';
-          }
-        }
-        const locKey = sanitizeKey(viewerLoc || 'Nigeria');
-        const ageKey = sanitizeKey(currentUser?.ageBracket || 'Guest / Unspecified');
-
-        await updateDoc(doc(db, 'products', product.id), {
-          views: increment(1),
-          [`analytics.locations.${locKey}`]: increment(1),
-          [`analytics.ageBrackets.${ageKey}`]: increment(1),
-          lastViewedAt: new Date().toISOString(),
-        });
-      } catch (_) {}
-    })();
-  }, [product?.id, currentUser?.uid]);
 
   // Universal Share Links
   const shareUrl = (() => {
@@ -535,7 +537,7 @@ export default function ProductDetails({
     return base;
   })();
 
-  const shareText = `Check out "${product.title}" for ₦${Number(product.price || 0).toLocaleString('en-NG')} on Bold.ng`;
+  const shareText = `Check out "${product.title}" for â‚¦${Number(product.price || 0).toLocaleString('en-NG')} on Bold.ng`;
 
   const handleCopyLink = async () => {
     try {
@@ -892,7 +894,7 @@ export default function ProductDetails({
                           <span className="w-5 h-5 rounded-full bg-[#FF5A00] text-white text-[10px] font-black flex items-center justify-center shrink-0 mt-0.5">1</span>
                           <div>
                             <p className="text-[11px] font-black text-[#0B132B] leading-tight">Pay into Escrow</p>
-                            <p className="text-[10px] text-slate-500 leading-snug mt-0.5">Bold.ng holds your money safely—never sent straight to the seller.</p>
+                            <p className="text-[10px] text-slate-500 leading-snug mt-0.5">Bold.ng holds your money safelyâ€”never sent straight to the seller.</p>
                           </div>
                         </div>
                         <div className="flex items-start gap-2 bg-white rounded-xl p-2.5 border border-slate-100">
@@ -906,7 +908,7 @@ export default function ProductDetails({
                           <span className="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-black flex items-center justify-center shrink-0 mt-0.5">3</span>
                           <div>
                             <p className="text-[11px] font-black text-[#0B132B] leading-tight">Confirm &amp; Release</p>
-                            <p className="text-[10px] text-slate-500 leading-snug mt-0.5">Seller gets paid only after you approve—or get a full refund.</p>
+                            <p className="text-[10px] text-slate-500 leading-snug mt-0.5">Seller gets paid only after you approveâ€”or get a full refund.</p>
                           </div>
                         </div>
                       </div>
@@ -1069,7 +1071,7 @@ export default function ProductDetails({
                       </h3>
                       <div>
                         <p className="text-sm sm:text-base font-black text-[#FF5A00]">
-                          ₦{Number(ad.price || 0).toLocaleString('en-NG')}
+                          â‚¦{Number(ad.price || 0).toLocaleString('en-NG')}
                         </p>
                         {(ad.location || ad.adTargetLocation) && (
                           <p className="text-[11px] text-slate-500 truncate mt-0.5">
@@ -1116,7 +1118,7 @@ export default function ProductDetails({
                         {rel.title}
                       </h3>
                       <p className="text-lg font-black text-[#FF5A00]">
-                        ₦{Number(rel.price || 0).toLocaleString('en-NG')}
+                        â‚¦{Number(rel.price || 0).toLocaleString('en-NG')}
                       </p>
                     </div>
                   </div>
@@ -1170,7 +1172,7 @@ export default function ProductDetails({
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-3xl text-slate-600">
-                          📦
+                          ðŸ“¦
                         </div>
                       )}
                     </div>
@@ -1180,7 +1182,7 @@ export default function ProductDetails({
                       </div>
                       <div className="pt-1 flex items-center justify-between gap-2">
                         <span className="text-sm font-black text-[#FF5A00]">
-                          ₦{Number(rel.price || 0).toLocaleString('en-NG')}
+                          â‚¦{Number(rel.price || 0).toLocaleString('en-NG')}
                         </span>
                         {rel.location && (
                           <span className="text-[10px] text-slate-400 truncate max-w-[80px]">{rel.location}</span>
