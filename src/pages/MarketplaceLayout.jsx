@@ -161,14 +161,21 @@ export default function MarketplaceLayout({
   }, [sellerTab]);
 
   const availableCategories = useMemo(() => {
-    return ['All', ...Object.keys(activeCategoryMap)];
-  }, [activeCategoryMap]);
+    const stocked = Object.keys(activeCategoryMap).filter((cat) =>
+      tabItems.some((item) => matchesCategory(item.category, cat))
+    );
+    return ['All', ...stocked];
+  }, [activeCategoryMap, tabItems]);
 
   const availableSubCategories = useMemo(() => {
     if (selectedCategory === 'All') return [];
-    const subs = activeCategoryMap[selectedCategory] || [];
+    const subs = (activeCategoryMap[selectedCategory] || []).filter((sub) =>
+      tabItems.some(
+        (item) => matchesCategory(item.category, selectedCategory) && item.subCategory === sub
+      )
+    );
     return subs.length > 0 ? ['All', ...subs] : [];
-  }, [activeCategoryMap, selectedCategory]);
+  }, [activeCategoryMap, selectedCategory, tabItems]);
 
   const categoryCounts = useMemo(() => {
     const map = {};
