@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { collection, doc, increment, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { ArrowLeft, BookOpen, Calendar, ExternalLink, Film, Share2, Tag } from 'lucide-react';
+import { ArrowLeft, BookOpen, Calendar, ExternalLink, Eye, Film, Heart, Share2, Tag } from 'lucide-react';
 
 const CATEGORIES = ['All', 'Buying Guides', 'Safe Shopping', 'Seller Tips', 'BOLD.NG News'];
 
@@ -31,6 +31,13 @@ export default function Blog() {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [likedPosts, setLikedPosts] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('bold_liked_posts') || '{}');
+    } catch {
+      return {};
+    }
+  });
 
   useEffect(() => {
     const q = query(collection(db, 'blogPosts'), orderBy('createdAt', 'desc'));
@@ -51,8 +58,36 @@ export default function Blog() {
     return () => unsub();
   }, []);
 
+  // Auto-count unique session views when an article is opened
+  useEffect(() => {
+    if (!slug || posts.length === 0) return;
+    const current = posts.find((p) => p.slug === slug || p.id === slug);
+    if (!current?.id) return;
+    const key = `bold_viewed_blog_${current.id}`;
+    if (!sessionStorage.getItem(key)) {
+      sessionStorage.setItem(key, '1');
+      updateDoc(doc(db, 'blogPosts', current.id), { views: increment(1) }).catch(() => {});
+    }
+  }, [slug, posts]);
+
+  const handleLike = async (post) => {
+    if (!post?.id) return;
+    const alreadyLiked = !!likedPosts[post.id];
+    const next = { ...likedPosts, [post.id]: !alreadyLiked };
+    setLikedPosts(next);
+    try {
+      localStorage.setItem('bold_liked_posts', JSON.stringify(next));
+    } catch {}
+    updateDoc(doc(db, 'blogPosts', post.id), {
+      likes: increment(alreadyLiked ? -1 : 1),
+    }).catch(() => {});
+  };
+
   const handleShare = (post) => {
     const url = window.location.href;
+    if (post?.id) {
+      updateDoc(doc(db, 'blogPosts', post.id), { shares: increment(1) }).catch(() => {});
+    }
     if (navigator.share) {
       navigator.share({ title: post.title, text: post.excerpt || post.title, url }).catch(() => {});
     } else {
@@ -153,12 +188,28 @@ export default function Blog() {
               </div>
 
               <div className="mt-10 pt-6 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4">
-                <button
-                  onClick={() => handleShare(post)}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold text-sm hover:bg-slate-100"
-                >
-                  <Share2 size={16} /> Share Article
-                </button>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-100 text-slate-600 font-bold text-sm">
+                    <Eye size={16} /> {post.views || 0}
+                  </span>
+                  <button
+                    onClick={() => handleLike(post)}
+                    className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border font-bold text-sm transition ${
+                      likedPosts[post.id]
+                        ? 'bg-rose-50 border-rose-300 text-rose-600'
+                        : 'border-slate-300 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Heart size={16} className={likedPosts[post.id] ? 'fill-rose-500 text-rose-500' : ''} />
+                    {post.likes || 0} {likedPosts[post.id] ? 'Liked' : 'Like'}
+                  </button>
+                  <button
+                    onClick={() => handleShare(post)}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold text-sm hover:bg-slate-100"
+                  >
+                    <Share2 size={16} /> Share ({post.shares || 0})
+                  </button>
+                </div>
 
                 {post.productUrl ? (
                   <a

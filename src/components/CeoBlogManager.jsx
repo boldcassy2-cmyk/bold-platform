@@ -364,6 +364,11 @@ export default function CeoBlogManager() {
                   )}
                   <div>
                     <p className="font-bold text-white text-sm">{post.title}</p>
+                    <div className="flex flex-wrap items-center gap-3 mt-1 text-[11px] font-bold">
+                      <span className="text-sky-400">Views: {post.views || 0}</span>
+                      <span className="text-rose-400">Likes: {post.likes || 0}</span>
+                      <span className="text-emerald-400">Shares: {post.shares || 0}</span>
+                    </div>
                     <p className="text-xs text-slate-400 mt-0.5">
                       {post.category} • {post.createdAt ? new Date(post.createdAt).toLocaleDateString('en-NG') : ''}
                       {post.videoUrl ? ' • Has Video' : ''}
