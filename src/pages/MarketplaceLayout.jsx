@@ -302,6 +302,32 @@ export default function MarketplaceLayout({
             </div>
           </div>
 
+          {/* Bold.ng Site & Promo Engagement Banner */}
+          <div className="mb-3 rounded-xl bg-gradient-to-r from-[#FF5A00] via-orange-500 to-amber-500 p-3 sm:px-4 sm:py-3 text-white shadow-lg flex flex-wrap items-center justify-between gap-2.5">
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-black tracking-tight">
+                Shop Safely with BOLD-ESCROW • Zero Scams, Verified Sellers
+              </p>
+              <p className="text-[11px] sm:text-xs text-white/90 font-medium">
+                List your products free or sponsor your hot deals to reach buyers across Nigeria.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href="/auth"
+                className="px-3 py-1.5 rounded-lg bg-[#0B132B] hover:bg-slate-900 text-white text-xs font-extrabold transition-colors"
+              >
+                Sell Free
+              </a>
+              <a
+                href="/promotions"
+                className="px-3 py-1.5 rounded-lg bg-white text-[#0B132B] hover:bg-slate-100 text-xs font-extrabold transition-colors"
+              >
+                Sponsor Ad
+              </a>
+            </div>
+          </div>
+
           {/* Compact Seller Type Switcher Pills */}
           <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
             <button

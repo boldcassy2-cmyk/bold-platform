@@ -341,6 +341,16 @@ export default function Promotions({ uploadedItems = [], currentUser, onNavigate
                   </>
                 )}
               </button>
+              {(['boldcassy2@gmail.com', 'ceo@thebold.com.ng'].includes((currentUser?.email || '').toLowerCase()) || String(currentUser?.role || '').toLowerCase() === 'ceo') && (
+                <button
+                  type="button"
+                  onClick={() => activatePromotionAfterPayment('CEO-FREE-BOOST-' + Date.now())}
+                  disabled={!selectedItemId || !selectedTierId || processing}
+                  className="w-full mt-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3.5 rounded-2xl transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  CEO Free Boost (₦0 — Sponsor Immediately)
+                </button>
+              )}
               <p className="text-center text-xs text-slate-400 mt-3 font-medium">
                 Updates your listing placement metadata in Firestore and logs the promotion in <code>promotions_log</code>.
               </p>
