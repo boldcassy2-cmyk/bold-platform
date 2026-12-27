@@ -290,9 +290,59 @@ export default function AddProduct({ currentUser }) {
     setVideoFile(file);
   };
 
+  const compressImageFile = (file, maxDimension = 1200, quality = 0.8) =>
+    new Promise((resolve) => {
+      if (!file || !file.type.startsWith('image/') || file.type === 'image/gif' || file.size < 180 * 1024) {
+        resolve(file);
+        return;
+      }
+      const img = new Image();
+      const objectUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        let { width, height } = img;
+        if (width > maxDimension || height > maxDimension) {
+          if (width >= height) {
+            height = Math.round((height * maxDimension) / width);
+            width = maxDimension;
+          } else {
+            width = Math.round((width * maxDimension) / height);
+            height = maxDimension;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(file);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => {
+            if (!blob || blob.size >= file.size) {
+              resolve(file);
+              return;
+            }
+            const cleanName = (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg';
+            resolve(new File([blob], cleanName, { type: 'image/jpeg', lastModified: Date.now() }));
+          },
+          'image/jpeg',
+          quality
+        );
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      };
+      img.src = objectUrl;
+    });
+
   const uploadToCloudinary = async (file, resourceType = 'image') => {
+    const fileToUpload = resourceType === 'image' ? await compressImageFile(file) : file;
     const fd = new FormData();
-    fd.append("file", file);
+    fd.append("file", fileToUpload);
     fd.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
     fd.append("cloud_name", CLOUDINARY_CLOUD_NAME);
     const res = await fetch(
