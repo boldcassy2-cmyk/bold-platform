@@ -178,6 +178,7 @@ export default function SellerDashboard() {
         adSenderName: ceoInstant ? 'CEO Direct Activation' : adForm.senderName.trim(),
         adPaymentRef: ceoInstant ? 'CEO-BYPASS' : adForm.paymentRef.trim(),
         adRequestedAt: now.toISOString(),
+        adApprovedAt: ceoInstant ? now.toISOString() : '',
         adRejectionReason: '',
         adViews: 0,
         adContactClicks: 0,
@@ -1289,7 +1290,7 @@ export default function SellerDashboard() {
                 <div>
                   <span className="text-slate-400 block text-[10px] uppercase">Activated</span>
                   <strong className="text-white">
-                    {perfModalItem.adApprovedAt ? new Date(perfModalItem.adApprovedAt).toLocaleDateString() : 'Pending'}
+                    {(perfModalItem.adApprovedAt || (perfModalItem.adStatus === 'active' && perfModalItem.adRequestedAt)) ? new Date(perfModalItem.adApprovedAt || perfModalItem.adRequestedAt).toLocaleDateString() : 'Pending'}
                   </strong>
                 </div>
                 <div>
