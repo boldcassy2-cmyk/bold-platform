@@ -701,8 +701,53 @@ export default function SellerDashboard() {
         {activeTab === 'orders' && (
           <div className="bg-[#0D152D] border border-white/[0.05] rounded-[2rem] p-6 sm:p-8 shadow-2xl space-y-4">
             <h2 className="text-xl font-black text-white flex items-center gap-2">
-              <Package className="text-[#FF5A00]" size={22} /> Incoming Escrow Orders ({merchantOrders.length})
+              <Package className="text-[#FF5A00]" size={22} /> Incoming Escrow Orders &amp; Payout Ledger ({merchantOrders.length})
             </h2>
+
+            {/* Live Escrow & 5% Fee Payout Ledger Summary */}
+            {(() => {
+              const FEE_RATE = 0.05;
+              let grossTotal = 0;
+              let heldNet = 0;
+              let releasedNet = 0;
+              let totalFee = 0;
+
+              merchantOrders.forEach((tx) => {
+                const amt = Number(tx.amount || tx.price || 0);
+                const st = String(tx.status || 'In Escrow Vault').toLowerCase();
+                if (st.includes('cancel') || st.includes('refund')) return;
+                const fee = Math.round(amt * FEE_RATE);
+                const net = Math.max(0, amt - fee);
+                grossTotal += amt;
+                totalFee += fee;
+                if (st.includes('release') || st.includes('complet') || st.includes('paid')) {
+                  releasedNet += net;
+                } else {
+                  heldNet += net;
+                }
+              });
+
+              return (
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1 pb-2">
+                  <div className="p-4 rounded-2xl bg-[#0B132B] border border-white/10">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Gross Escrow Volume</p>
+                    <p className="text-lg font-black text-white font-mono mt-1">{'\u20A6'}{grossTotal.toLocaleString('en-NG')}</p>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-amber-400">Held in Escrow (95%)</p>
+                    <p className="text-lg font-black text-amber-300 font-mono mt-1">{'\u20A6'}{heldNet.toLocaleString('en-NG')}</p>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-emerald-400">Released Payouts (95%)</p>
+                    <p className="text-lg font-black text-emerald-300 font-mono mt-1">{'\u20A6'}{releasedNet.toLocaleString('en-NG')}</p>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-[#FF5A00]/10 border border-[#FF5A00]/20">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-[#FF5A00]">Bold.ng Fee (5%)</p>
+                    <p className="text-lg font-black text-white font-mono mt-1">{'\u20A6'}{totalFee.toLocaleString('en-NG')}</p>
+                  </div>
+                </div>
+              );
+            })()}
             {merchantOrders.length === 0 ? (
               <div className="text-center py-14 text-slate-400 text-sm">
                 No escrow orders yet. Once a buyer pays, their delivery address and phone number will appear here.
@@ -729,6 +774,18 @@ export default function SellerDashboard() {
                     </div>
 
                     <h3 className="font-bold text-sm text-white">{tx.title || tx.productName}</h3>
+                    {(() => {
+                      const gross = Number(tx.amount || tx.price || 0);
+                      const fee = Math.round(gross * 0.05);
+                      const net = Math.max(0, gross - fee);
+                      return (
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] bg-[#0B132B] border border-white/10 rounded-xl px-3 py-2 font-mono">
+                          <span className="text-slate-400">Gross: <strong className="text-white">{'\u20A6'}{gross.toLocaleString('en-NG')}</strong></span>
+                          <span className="text-slate-400">Bold.ng 5% Fee: <strong className="text-[#FF5A00]">-{'\u20A6'}{fee.toLocaleString('en-NG')}</strong></span>
+                          <span className="text-slate-400">Your Net (95%): <strong className="text-emerald-400">{'\u20A6'}{net.toLocaleString('en-NG')}</strong></span>
+                        </div>
+                      );
+                    })()}
 
                     {tx.deliveryDetails ? (
                       <div className="mt-2 p-3 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-slate-300 space-y-1">
