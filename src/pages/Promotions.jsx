@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { db } from '../firebase';
-import { doc, updateDoc, collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, updateDoc, collection, addDoc, getDocs, serverTimestamp } from 'firebase/firestore';
 import { Rocket, Flame, Pin, CheckCircle, Package, ArrowRight, TrendingUp } from 'lucide-react';
 
 const NAIRA = '\u20A6';
@@ -49,13 +49,33 @@ export default function Promotions({ uploadedItems = [], currentUser, onNavigate
   const [selectedTierId, setSelectedTierId] = useState('');
   const [processing, setProcessing] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [allPlatformItems, setAllPlatformItems] = useState([]);
 
-  const selectedItem = uploadedItems.find((i) => (i.id || i.docId) === selectedItemId);
+  const isCeo =
+    ['boldcassy2@gmail.com', 'ceo@thebold.com.ng'].includes((currentUser?.email || '').toLowerCase()) ||
+    String(currentUser?.role || '').toLowerCase() === 'ceo';
+
+  useEffect(() => {
+    if (!isCeo || !db) return;
+    let active = true;
+    getDocs(collection(db, 'products'))
+      .then((snap) => {
+        if (!active) return;
+        const list = snap.docs.map((d) => ({ ...d.data(), id: d.id, docId: d.id }));
+        setAllPlatformItems(list);
+      })
+      .catch((err) => console.error('CEO Promotions fetch error:', err));
+    return () => { active = false; };
+  }, [isCeo]);
+
+  const displayItems = isCeo && allPlatformItems.length > 0 ? allPlatformItems : uploadedItems;
+  const selectedItem = displayItems.find((i) => (i.id || i.docId) === selectedItemId);
   const selectedTier = AD_TIERS.find((t) => t.id === selectedTierId);
 
   const activatePromotionAfterPayment = async (paystackReference) => {
     try {
       const now = new Date();
+      const isFreeBoost = String(paystackReference || '').startsWith('CEO-FREE-BOOST-');
       const expiresAt = new Date(now.getTime() + selectedTier.days * 24 * 60 * 60 * 1000).toISOString();
       const targetDocId = selectedItem?.docId || selectedItem?.id || selectedItemId;
       const itemRef = doc(db, 'products', targetDocId);
@@ -66,7 +86,7 @@ export default function Promotions({ uploadedItems = [], currentUser, onNavigate
           adPlacement: selectedTier.id,
           tierName: selectedTier.name,
           weight: selectedTier.weight,
-          pricePaid: selectedTier.price,
+          pricePaid: isFreeBoost ? 0 : selectedTier.price,
           paystackReference: paystackReference || '',
           promotedAt: now.toISOString(),
           expiresAt,
@@ -79,11 +99,11 @@ export default function Promotions({ uploadedItems = [], currentUser, onNavigate
       await addDoc(collection(db, 'promotions_log'), {
         productId: targetDocId,
         productTitle: selectedItem?.title || '',
-        sellerId: currentUser?.uid || selectedItem?.sellerId || selectedItem?.merchantId || selectedItem?.userId || '',
+        sellerId: selectedItem?.sellerId || selectedItem?.merchantId || selectedItem?.ownerUid || selectedItem?.userId || currentUser?.uid || '',
         sellerEmail: currentUser?.email || '',
         tierId: selectedTier.id,
         tierName: selectedTier.name,
-        amount: selectedTier.price,
+        amount: isFreeBoost ? 0 : selectedTier.price,
         days: selectedTier.days,
         paystackReference: paystackReference || '',
         expiresAt,
@@ -153,7 +173,7 @@ export default function Promotions({ uploadedItems = [], currentUser, onNavigate
     }
   };
 
-  if (uploadedItems.length === 0) {
+  if (displayItems.length === 0) {
     return (
       <div className="min-h-screen bg-[#0B132B] py-20 px-4 flex items-center justify-center">
         <div className="bg-[#16223F] p-10 rounded-3xl border border-slate-800 text-center max-w-lg shadow-2xl">
@@ -209,7 +229,7 @@ export default function Promotions({ uploadedItems = [], currentUser, onNavigate
             </h2>
 
             <div className="space-y-3 max-h-[600px] overflow-y-auto pr-2">
-              {uploadedItems.map((item) => {
+              {displayItems.map((item) => {
                 const id = item.id || item.docId;
                 const isSelected = selectedItemId === id;
                 const promo = item.promotionSettings;
@@ -348,7 +368,7 @@ export default function Promotions({ uploadedItems = [], currentUser, onNavigate
                   disabled={!selectedItemId || !selectedTierId || processing}
                   className="w-full mt-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3.5 rounded-2xl transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  CEO Free Boost (₦0 — Sponsor Immediately)
+                  CEO Free Boost ({NAIRA}0 - Sponsor Immediately)
                 </button>
               )}
               <p className="text-center text-xs text-slate-400 mt-3 font-medium">
