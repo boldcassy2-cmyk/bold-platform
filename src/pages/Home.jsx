@@ -54,12 +54,14 @@ export default function Home() {
 
         const activeAds = allActive
           .filter((item) => {
-            if (item.adStatus !== 'active') return false;
-            if (item.adExpiresAt) {
-              const expMs = new Date(item.adExpiresAt).getTime();
-              if (!Number.isNaN(expMs) && expMs <= now) return false;
-            }
-            return true;
+            const hasActiveAd =
+              item.adStatus === 'active' &&
+              (!item.adExpiresAt || new Date(item.adExpiresAt).getTime() > now);
+            const promo = item.promotionSettings;
+            const hasActivePromo =
+              Boolean(promo?.active) &&
+              (!promo?.expiresAt || new Date(promo.expiresAt).getTime() > now);
+            return hasActiveAd || hasActivePromo;
           })
           .sort((a, b) => {
             const aSpon = a.adType === 'sponsored' || a.promoTier === 'premium' || a.isPremium ? 1 : 0;
