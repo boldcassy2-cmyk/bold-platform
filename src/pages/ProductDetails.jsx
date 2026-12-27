@@ -502,7 +502,7 @@ export default function ProductDetails({
       : rawPhone;
 
   const whatsappLink = formattedWa.length >= 10 && formattedWa.length <= 15
-    ? `https://wa.me/${formattedWa}?text=${encodeURIComponent(
+    ? `https://api.whatsapp.com/send?phone=${formattedWa}&text=${encodeURIComponent(
         `Hello, I saw your listing "${product.title}" on Bold.ng and I'm interested.`
       )}`
     : null;
@@ -566,11 +566,12 @@ export default function ProductDetails({
   };
 
   const handleShareWhatsApp = () => {
-    window.open(
-      `https://wa.me/?text=${encodeURIComponent(`${shareText}: ${shareUrl}`)}`,
-      '_blank',
-      'noopener,noreferrer'
-    );
+    const waShareUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(`${shareText}: ${shareUrl}`)}`;
+    if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+      window.location.href = waShareUrl;
+    } else {
+      window.open(waShareUrl, '_blank', 'noopener,noreferrer');
+    }
   };
 
   const handleShareFacebook = () => {
@@ -822,7 +823,7 @@ export default function ProductDetails({
                       <a
                         href={whatsappLink}
                         onClick={trackAdContactClick}
-                        target="_blank"
+                        target={/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? undefined : '_blank'}
                         rel="noopener noreferrer"
                         className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-4 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors shadow-md"
                       >
