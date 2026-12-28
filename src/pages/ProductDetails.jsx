@@ -843,7 +843,7 @@ export default function ProductDetails({
                     {sellerId && (
                       <button
                         type="button"
-                        onClick={() => navigate(currentUser ? `/chat/${sellerId}` : '/signup')}
+                        onClick={() => navigate(currentUser ? `/chat/${sellerId}?item=${encodeURIComponent(product.id || product.docId || id)}` : '/signup')}
                         className="w-full bg-slate-100 hover:bg-slate-200 text-[#0B132B] font-black py-3.5 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
                       >
                         <MessageSquare size={16} /> Message on Bold.ng
@@ -874,17 +874,17 @@ export default function ProductDetails({
                       <button
                         type="button"
                         onClick={() =>
-                          navigate(currentUser && sellerId ? `/chat/${sellerId}` : '/signup')
+                          navigate(currentUser && sellerId ? `/chat/${sellerId}?item=${encodeURIComponent(product.id || product.docId || id)}` : '/signup')
                         }
                         className="bg-[#0B132B] hover:bg-slate-800 text-white font-black py-3.5 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
                       >
                         <MessageSquare size={16} className="text-[#FF5A00]" /> Chat Seller
                       </button>
                     </div>
-                    {/* One-Tap Quick-Message Chips for High-Intent Buyers */}
+                    {/* One-Tap Quick-Message Chips -> Private Bold.ng Chat */}
                     <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-3">
                       <p className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-2">
-                        Quick Ask Seller (1-Tap)
+                        Quick Ask Seller on Bold.ng Chat (Private)
                       </p>
                       <div className="flex flex-wrap gap-1.5">
                         {[
@@ -892,37 +892,25 @@ export default function ProductDetails({
                           'What is your last price?',
                           'Can you deliver to my location?',
                           'I want to pay via Bold.ng Escrow'
-                        ].map((quickMsg) => {
-                          const waQuickUrl = formattedWa.length >= 10 && formattedWa.length <= 15
-                            ? `https://api.whatsapp.com/send?phone=${formattedWa}&text=${encodeURIComponent(
-                                `Hello, about "${product.title}" (₦${Number(product.price || 0).toLocaleString('en-NG')}) on Bold.ng: ${quickMsg}`
-                              )}`
-                            : null;
-                          return waQuickUrl ? (
-                            <a
-                              key={quickMsg}
-                              href={waQuickUrl}
-                              onClick={trackAdContactClick}
-                              target={/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? undefined : '_blank'}
-                              rel="noopener noreferrer"
-                              className="px-2.5 py-1.5 rounded-full bg-white hover:bg-[#FF5A00] hover:text-white text-[#0B132B] border border-slate-200 hover:border-[#FF5A00] text-[11px] font-bold transition-colors shadow-xs"
-                            >
-                              {quickMsg}
-                            </a>
-                          ) : (
-                            <button
-                              key={quickMsg}
-                              type="button"
-                              onClick={() => {
-                                trackAdContactClick();
-                                navigate(currentUser && sellerId ? `/chat/${sellerId}` : '/signup');
-                              }}
-                              className="px-2.5 py-1.5 rounded-full bg-white hover:bg-[#FF5A00] hover:text-white text-[#0B132B] border border-slate-200 hover:border-[#FF5A00] text-[11px] font-bold transition-colors cursor-pointer shadow-xs"
-                            >
-                              {quickMsg}
-                            </button>
-                          );
-                        })}
+                        ].map((quickMsg) => (
+                          <button
+                            key={quickMsg}
+                            type="button"
+                            onClick={() => {
+                              trackAdContactClick();
+                              const prodId = product.id || product.docId || id;
+                              const fullMsg = `${quickMsg} (${product.title})`;
+                              navigate(
+                                currentUser && sellerId
+                                  ? `/chat/${sellerId}?item=${encodeURIComponent(prodId)}&msg=${encodeURIComponent(fullMsg)}`
+                                  : '/signup'
+                              );
+                            }}
+                            className="px-2.5 py-1.5 rounded-full bg-white hover:bg-[#FF5A00] hover:text-white text-[#0B132B] border border-slate-200 hover:border-[#FF5A00] text-[11px] font-bold transition-colors cursor-pointer shadow-xs"
+                          >
+                            {quickMsg}
+                          </button>
+                        ))}
                       </div>
                     </div>
 

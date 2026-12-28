@@ -1,17 +1,22 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { db, auth } from '../../firebase';
-import { collection, query, where, orderBy, onSnapshot, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, setDoc, query, where, orderBy, onSnapshot, addDoc, serverTimestamp } from 'firebase/firestore';
 import { ShieldCheck, Send, ArrowLeft, AlertTriangle } from 'lucide-react';
 
 export default function BuyerSellerChat({ allItems = [] }) {
   const { sellerId } = useParams();
   const [searchParams] = useSearchParams();
   const itemId = searchParams.get('item');
+  const prefillMsg = searchParams.get('msg') || '';
   const navigate = useNavigate();
   
   const [messages, setMessages] = useState([]);
-  const [newMessage, setNewMessage] = useState('');
+  const [newMessage, setNewMessage] = useState(prefillMsg);
+
+  useEffect(() => {
+    if (prefillMsg) setNewMessage(prefillMsg);
+  }, [prefillMsg]);
   const messagesEndRef = useRef(null);
   
   // Find the specific item being discussed
@@ -54,12 +59,26 @@ export default function BuyerSellerChat({ allItems = [] }) {
     setNewMessage(''); // Clear input instantly for snappy UI
 
     try {
+      const senderName = auth.currentUser.displayName || auth.currentUser.email || 'Buyer';
       await addDoc(collection(db, 'chats', chatId, 'messages'), {
         text: messageText,
         senderId: auth.currentUser.uid,
-        senderName: auth.currentUser.displayName || 'Buyer',
+        senderName,
         timestamp: serverTimestamp()
       });
+      await setDoc(doc(db, 'chats', chatId), {
+        chatId,
+        participants: [auth.currentUser.uid, sellerId],
+        buyerId: auth.currentUser.uid,
+        sellerId,
+        itemId: itemId || '',
+        productTitle: activeProduct?.title || 'Bold.ng Listing',
+        lastMessage: messageText,
+        lastSenderId: auth.currentUser.uid,
+        lastSenderName: senderName,
+        isPrivate: true,
+        updatedAt: serverTimestamp()
+      }, { merge: true });
     } catch (error) {
       console.error("Error sending message:", error);
       alert("Failed to send message. Please try again.");
