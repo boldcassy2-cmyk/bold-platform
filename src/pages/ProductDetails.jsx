@@ -216,7 +216,9 @@ export default function ProductDetails({
 
     getViewerDemographics().then(({ locKey, sexKey, ageKey }) => {
       updateDoc(doc(db, 'products', prodId), {
+        clicks: increment(1),
         adContactClicks: increment(1),
+        ...(product?.promotionSettings?.active ? { 'promotionSettings.clicks': increment(1) } : {}),
         [`adDemo.clickLocations.${locKey}`]: increment(1),
         [`adDemo.clickSex.${sexKey}`]: increment(1),
         [`adDemo.clickAge.${ageKey}`]: increment(1)
@@ -879,6 +881,51 @@ export default function ProductDetails({
                         <MessageSquare size={16} className="text-[#FF5A00]" /> Chat Seller
                       </button>
                     </div>
+                    {/* One-Tap Quick-Message Chips for High-Intent Buyers */}
+                    <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-3">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-2">
+                        Quick Ask Seller (1-Tap)
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          'Is this still available?',
+                          'What is your last price?',
+                          'Can you deliver to my location?',
+                          'I want to pay via Bold.ng Escrow'
+                        ].map((quickMsg) => {
+                          const waQuickUrl = formattedWa.length >= 10 && formattedWa.length <= 15
+                            ? `https://api.whatsapp.com/send?phone=${formattedWa}&text=${encodeURIComponent(
+                                `Hello, about "${product.title}" (₦${Number(product.price || 0).toLocaleString('en-NG')}) on Bold.ng: ${quickMsg}`
+                              )}`
+                            : null;
+                          return waQuickUrl ? (
+                            <a
+                              key={quickMsg}
+                              href={waQuickUrl}
+                              onClick={trackAdContactClick}
+                              target={/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? undefined : '_blank'}
+                              rel="noopener noreferrer"
+                              className="px-2.5 py-1.5 rounded-full bg-white hover:bg-[#FF5A00] hover:text-white text-[#0B132B] border border-slate-200 hover:border-[#FF5A00] text-[11px] font-bold transition-colors shadow-xs"
+                            >
+                              {quickMsg}
+                            </a>
+                          ) : (
+                            <button
+                              key={quickMsg}
+                              type="button"
+                              onClick={() => {
+                                trackAdContactClick();
+                                navigate(currentUser && sellerId ? `/chat/${sellerId}` : '/signup');
+                              }}
+                              className="px-2.5 py-1.5 rounded-full bg-white hover:bg-[#FF5A00] hover:text-white text-[#0B132B] border border-slate-200 hover:border-[#FF5A00] text-[11px] font-bold transition-colors cursor-pointer shadow-xs"
+                            >
+                              {quickMsg}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
                     {/* 3-Step BOLD-ESCROW Buyer Protection Strip */}
                     <div className="mt-3 rounded-2xl border border-[#0B132B]/10 bg-[#0B132B]/[0.03] p-3.5">
                       <div className="flex items-center justify-between gap-2 mb-2.5">
