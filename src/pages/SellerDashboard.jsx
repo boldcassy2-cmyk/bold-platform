@@ -1,3 +1,4 @@
+import SellerMessagesInbox from '../components/SellerMessagesInbox';
 import React, { useState, useEffect } from 'react';
 import { db, auth } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -564,6 +565,15 @@ export default function SellerDashboard() {
             Insights
           </button>
           <button
+              type="button"
+              onClick={() => setActiveTab('messages')}
+              className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                activeTab === 'messages' ? 'bg-[#FF5A00] text-white shadow-lg' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Messages
+            </button>
+          <button
               onClick={() => setActiveTab('settings')}
               className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
                 activeTab === 'settings' ? 'bg-[#FF5A00] text-white shadow-lg' : 'text-slate-400 hover:text-white'
@@ -977,6 +987,8 @@ export default function SellerDashboard() {
           </div>
         );
       })()}
+
+      {activeTab === 'messages' && <SellerMessagesInbox />}
 
       {activeTab === 'settings' && (
           <div className="max-w-2xl mx-auto space-y-6">
