@@ -858,8 +858,12 @@ export default function SellerDashboard() {
 
         {activeTab === 'insights' && (() => {
         const insightListings = Array.isArray(listings) ? listings : [];
-        const totalViews = insightListings.reduce((sum, it) => sum + Number(it.views || 0), 0);
-        const totalClicks = insightListings.reduce((sum, it) => sum + Number(it.clicks || 0), 0);
+        const getItemViews = (it) =>
+          Number(it.views || 0) + Number(it.promotionSettings?.impressions ?? it.adViews ?? 0);
+        const getItemClicks = (it) =>
+          Number(it.clicks || 0) + Number(it.promotionSettings?.clicks ?? it.adContactClicks ?? 0);
+        const totalViews = insightListings.reduce((sum, it) => sum + getItemViews(it), 0);
+        const totalClicks = insightListings.reduce((sum, it) => sum + getItemClicks(it), 0);
         const avgCtr = totalViews > 0 ? ((totalClicks / totalViews) * 100).toFixed(1) : '0.0';
 
         return (
@@ -894,9 +898,11 @@ export default function SellerDashboard() {
               ) : (
                 <div className="space-y-4">
                   {insightListings.map((item) => {
-                    const views = Number(item.views || 0);
-                    const clicks = Number(item.clicks || 0);
+                    const views = getItemViews(item);
+                    const clicks = getItemClicks(item);
                     const ctr = views > 0 ? ((clicks / views) * 100).toFixed(1) : '0.0';
+                    const isPromoted = Boolean(item.promotionSettings?.active || item.adStatus === 'active' || item.isSponsored);
+                    const promoBadge = item.promotionSettings?.tierName || 'Sponsored';
                     const locEntries = Object.entries(item.analytics?.locations || {}).sort((a, b) => b[1] - a[1]).slice(0, 4);
                     const ageEntries = Object.entries(item.analytics?.ageBrackets || {}).sort((a, b) => b[1] - a[1]);
 
@@ -907,7 +913,7 @@ export default function SellerDashboard() {
                             <div className="text-sm font-black text-white">{item.title}</div>
                             <div className="text-[11px] text-slate-400">
                               {item.category || 'Listing'} &middot; ₦{Number(item.price || 0).toLocaleString('en-NG')}
-                              {item.isSponsored ? ' • Sponsored' : ' • Organic'}
+                              {isPromoted ? (' \u2022 ' + promoBadge) : ' \u2022 Organic'}
                             </div>
                           </div>
                           <div className="flex items-center gap-3 text-xs">
