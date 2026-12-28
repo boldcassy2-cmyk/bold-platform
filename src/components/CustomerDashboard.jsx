@@ -1,3 +1,5 @@
+import { MessageSquare } from 'lucide-react';
+import BuyerMessagesInbox from './BuyerMessagesInbox';
 import React, { useState, useEffect } from 'react';
 import { Package, User, Landmark, ShieldCheck, CheckCircle, Save, Loader2, Store, Share2, TrendingUp } from 'lucide-react';
 import { db } from '../firebase';
@@ -111,6 +113,14 @@ export default function CustomerDashboard({ user, role, orders = [], userListing
             <Share2 size={16} /> Affiliate &amp; Earn
           </button>
           
+          <button
+            type="button"
+            onClick={() => setActiveTab('messages')}
+            className={`px-6 py-3 rounded-2xl font-bold text-sm transition-all flex items-center gap-2 shrink-0 cursor-pointer ${activeTab === 'messages' ? 'bg-[#FF5A00] text-white shadow-[0_0_15px_rgba(255,90,0,0.3)]' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}
+          >
+            <MessageSquare size={16} /> Messages
+          </button>
+
           {isMerchant && (
             <button 
               onClick={() => setActiveTab('payouts')}
@@ -202,6 +212,11 @@ export default function CustomerDashboard({ user, role, orders = [], userListing
         {/* Tab Content: Affiliate & Earn */}
         {activeTab === 'affiliate' && (
           <AffiliatePanel user={user} orders={orders} />
+        )}
+
+        {/* Tab Content: Messages */}
+        {activeTab === 'messages' && (
+          <BuyerMessagesInbox user={user} />
         )}
 
         {/* Tab Content: Payout Settings (Merchant Only) */}
