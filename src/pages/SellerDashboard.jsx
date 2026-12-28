@@ -1,3 +1,4 @@
+import SellerKycVerification from '../components/SellerKycVerification';
 import UnreadMessagesBadge from '../components/UnreadMessagesBadge';
 import SellerMessagesInbox from '../components/SellerMessagesInbox';
 import React, { useState, useEffect } from 'react';
@@ -1112,6 +1113,15 @@ export default function SellerDashboard() {
                 </div>
               </form>
             </div>
+
+            {/* NIN / CAC VERIFIED SELLER BADGE SUBMISSION (Saves to /users/{uid}/private/kyc) */}
+            {currentUser && (
+              <SellerKycVerification
+                db={db}
+                uid={currentUser.uid}
+                userEmail={currentUser.email}
+              />
+            )}
 
             {/* PAYSTACK SETTLEMENT BANK VERIFICATION (Saves to /users/{uid}/private/kyc) */}
             {currentUser && (

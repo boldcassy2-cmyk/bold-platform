@@ -1,3 +1,4 @@
+import CeoKycVerifier from '../components/CeoKycVerifier';
 import CeoDisputeChatAudit from '../components/CeoDisputeChatAudit';
 import React, { useState, useEffect } from 'react';
 import CeoBlogManager from '../components/CeoBlogManager';
@@ -1355,7 +1356,7 @@ export default function CeoDashboard({
                   return (
                     <div
                       key={uid}
-                      className="p-4 bg-white/[0.02] border border-white/[0.06] rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-3"
+                      className="p-4 bg-white/[0.02] border border-white/[0.06] rounded-2xl flex flex-col gap-3"
                     >
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -1392,6 +1393,7 @@ export default function CeoDashboard({
                           UID: {uid} &middot; Joined: {joinedStr}
                         </div>
                       </div>
+                      <CeoKycVerifier targetUser={u} uid={uid} />
                     </div>
                   );
                 })}

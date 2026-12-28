@@ -19,6 +19,8 @@ export default function ProductCard({ product }) {
     location,
     sellerType,
     isVerified,
+    ninVerified,
+    cacVerified,
   } = product;
 
   const displayTitle = title || name || "Untitled Product";
@@ -30,7 +32,17 @@ export default function ProductCard({ product }) {
 
   const formattedPrice = currentPrice.toLocaleString("en-NG");
   const formattedOldPrice = oldPrice.toLocaleString("en-NG");
-  const isMerchant = sellerType === "merchant" || isVerified;
+  const isMerchant = sellerType === "merchant" || isVerified || ninVerified || cacVerified;
+  const fullVerifiedLabel =
+    ninVerified && cacVerified
+      ? "NIN + CAC"
+      : cacVerified
+      ? "CAC Verified"
+      : ninVerified
+      ? "NIN Verified"
+      : isVerified
+      ? "Verified"
+      : "";
   const conditionLabel = formatConditionLabel(condition);
 
   return (
@@ -61,6 +73,12 @@ export default function ProductCard({ product }) {
           ) : (
             <span className="hidden sm:inline-block rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#0B132B] shadow-sm">
               {product.sellerName || "Direct"}
+            </span>
+          )}
+          {fullVerifiedLabel && (
+            <span className="rounded-md sm:rounded-full bg-emerald-600/95 px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[10px] font-black uppercase tracking-wide text-white shadow-sm backdrop-blur-sm">
+              <span className="sm:hidden">Verified</span>
+              <span className="hidden sm:inline">{fullVerifiedLabel}</span>
             </span>
           )}
         </div>
