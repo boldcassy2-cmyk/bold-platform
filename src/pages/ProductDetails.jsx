@@ -38,7 +38,7 @@ export default function ProductDetails({
   const [quantity, setQuantity] = useState(1);
   const [copied, setCopied] = useState(false);
   const [activeMediaIndex, setActiveMediaIndex] = useState(0);
-  const [sellerContact, setSellerContact] = useState({ whatsapp: '', phone: '', kycStatus: '', isVerified: false });
+  const [sellerContact, setSellerContact] = useState({ whatsapp: '', phone: '', kycStatus: '', isVerified: false, ninVerified: false, cacVerified: false, loaded: false });
 
   useEffect(() => {
     if (window.fbq && (product?.id || product?.docId)) {
@@ -86,22 +86,36 @@ export default function ProductDetails({
     };
   }, [id, items]);
 
-  // Fallback: Load Seller's Live WhatsApp / Phone if missing on the product
+  // Load Seller's Live Contact & NIN/CAC Verification Status
   useEffect(() => {
     const sId = product?.sellerId || product?.merchantId || product?.ownerUid;
     if (!db || !sId) return;
-    if (product?.whatsapp || product?.phone) return;
 
     let active = true;
+    setSellerContact({
+      whatsapp: '',
+      phone: '',
+      kycStatus: '',
+      isVerified: false,
+      ninVerified: false,
+      cacVerified: false,
+      loaded: false
+    });
+
     async function loadSellerContact() {
       try {
         const userSnap = await getDoc(doc(db, 'users', sId));
-        if (active && userSnap.exists()) {
+        if (!active) return;
+        if (userSnap.exists()) {
           const data = userSnap.data() || {};
           const profile = data.sellerProfile || {};
           const kycStatus = String(data.kycStatus || '').toLowerCase();
           const roleStr = String(data.role || '').toLowerCase();
+          const ninVerified = Boolean(data.ninVerified);
+          const cacVerified = Boolean(data.cacVerified);
           const isVerified =
+            ninVerified ||
+            cacVerified ||
             kycStatus === 'verified' ||
             kycStatus === 'approved' ||
             Boolean(data.isVerified || data.verified || roleStr === 'ceo');
@@ -109,11 +123,17 @@ export default function ProductDetails({
             whatsapp: profile.whatsapp || data.whatsapp || '',
             phone: profile.phone || data.phone || '',
             kycStatus,
-            isVerified
+            isVerified,
+            ninVerified,
+            cacVerified,
+            loaded: true
           });
+        } else {
+          setSellerContact((prev) => ({ ...prev, loaded: true }));
         }
       } catch (err) {
         console.error('Could not fetch seller contact:', err);
+        if (active) setSellerContact((prev) => ({ ...prev, loaded: true }));
       }
     }
 
@@ -481,7 +501,7 @@ export default function ProductDetails({
   const mediaUrl = currentMedia?.url || '';
   const sellerId = product.sellerId || product.merchantId || product.ownerUid;
   const sellerName =
-    product.sellerName || (isSolo ? 'Bold.ng Solo Seller' : 'Verified Bold.ng Merchant');
+    product.sellerName || (isSolo ? 'Bold.ng Solo Seller' : 'Bold.ng Merchant');
 
   // Clean Nigerian WhatsApp / Phone formatting (prioritize saved sellerProfile first)
   const rawPhone = (
@@ -960,21 +980,54 @@ export default function ProductDetails({
                     {isSolo ? <UserCheck size={18} /> : <Store size={18} className="text-[#FF5A00]" />}
                   </div>
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <p className="text-sm font-black text-[#0B132B] truncate">{sellerName}</p>
-                      {sellerContact.isVerified ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black uppercase tracking-wider shrink-0">
-                          <CheckCircle2 size={11} className="text-emerald-600" /> Verified Seller (ID/CAC)
-                        </span>
-                      ) : !isSolo ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold shrink-0">
-                          KYC Pending
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className="text-xs text-slate-500 truncate">
-                      {sellerContact.isVerified ? 'Identity / Business Verified on Bold.ng' : (product.sellerName || 'Bold.ng Seller')}
-                    </p>
+                    {(() => {
+                      const hasLoaded = Boolean(sellerContact.loaded);
+                      const isNin = hasLoaded ? Boolean(sellerContact.ninVerified) : Boolean(product.ninVerified);
+                      const isCac = hasLoaded ? Boolean(sellerContact.cacVerified) : Boolean(product.cacVerified);
+                      const isVer = hasLoaded
+                        ? Boolean(sellerContact.isVerified || isNin || isCac)
+                        : Boolean(product.isVerified || isNin || isCac);
+                      const badgeText = isNin && isCac
+                        ? 'NIN + CAC Verified'
+                        : isCac
+                        ? 'CAC Verified'
+                        : isNin
+                        ? 'NIN Verified'
+                        : isVer
+                        ? 'Verified Seller'
+                        : '';
+                      const badgeClass = isCac && !isNin
+                        ? 'bg-sky-50 text-sky-700 border-sky-200'
+                        : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                      const iconClass = isCac && !isNin ? 'text-sky-600' : 'text-emerald-600';
+                      const subText = isNin && isCac
+                        ? 'Identity (NIN) & Business (CAC) Verified on Bold.ng'
+                        : isCac
+                        ? 'CAC Registered Business Verified on Bold.ng'
+                        : isNin
+                        ? 'Identity (NIN) Verified on Bold.ng'
+                        : isVer
+                        ? 'Identity / Business Verified on Bold.ng'
+                        : (product.sellerName || 'Bold.ng Seller');
+
+                      return (
+                        <>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="text-sm font-black text-[#0B132B] truncate">{sellerName}</p>
+                            {badgeText ? (
+                              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-black uppercase tracking-wider shrink-0 ${badgeClass}`}>
+                                <CheckCircle2 size={11} className={iconClass} /> {badgeText}
+                              </span>
+                            ) : !isSolo ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold shrink-0">
+                                Unverified Store
+                              </span>
+                            ) : null}
+                          </div>
+                          <p className="text-xs text-slate-500 truncate">{subText}</p>
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
                 {product.shopOrMeetup && (
