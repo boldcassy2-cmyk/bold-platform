@@ -315,7 +315,7 @@ export default function MarketplaceLayout({
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <a
-                href="/auth"
+                href="/signup"
                 className="px-3 py-1.5 rounded-lg bg-[#0B132B] hover:bg-slate-900 text-white text-xs font-extrabold transition-colors"
               >
                 Sell Free
