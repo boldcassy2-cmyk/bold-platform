@@ -1274,12 +1274,23 @@ export default function SellerDashboard() {
         </div>
       )}
       {perfModalItem && (() => {
-        const views = Number(perfModalItem.adViews || 0);
-        const clicks = Number(perfModalItem.adContactClicks || 0);
+        const promo = perfModalItem.promotionSettings;
+        const views = Number(promo?.impressions ?? perfModalItem.adViews ?? 0);
+        const clicks = Number(promo?.clicks ?? perfModalItem.adContactClicks ?? 0);
         const ctr = views > 0 ? ((clicks / views) * 100).toFixed(1) : '0.0';
-        const expMs = perfModalItem.adExpiresAt ? new Date(perfModalItem.adExpiresAt).getTime() : null;
-        const isExpired = perfModalItem.adStatus === 'active' && expMs && !Number.isNaN(expMs) && expMs <= Date.now();
-        const statusLabel = isExpired ? 'expired' : perfModalItem.adStatus;
+        const expDate = promo?.expiresAt || perfModalItem.adExpiresAt || null;
+        const expMs = expDate ? new Date(expDate).getTime() : null;
+        const isLive = Boolean(promo?.active) || perfModalItem.adStatus === 'active';
+        const isExpired = isLive && expMs && !Number.isNaN(expMs) && expMs <= Date.now();
+        const statusLabel = isExpired ? 'expired' : (isLive ? 'active' : (perfModalItem.adStatus || 'pending'));
+        const tierLabel = promo?.tierName || perfModalItem.adType || 'ad';
+        const durationDays = Math.max(1, Number(promo?.durationDays || perfModalItem.adDurationDays || 7));
+        const activatedDate =
+          promo?.startedAt ||
+          promo?.activatedAt ||
+          perfModalItem.adApprovedAt ||
+          (isLive && perfModalItem.adRequestedAt) ||
+          (isLive && expMs ? new Date(expMs - durationDays * 24 * 60 * 60 * 1000).toISOString() : null);
 
         return (
           <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
@@ -1331,7 +1342,7 @@ export default function SellerDashboard() {
                 <div>
                   <span className="text-slate-400 block text-[10px] uppercase">Tier & Duration</span>
                   <strong className="text-white uppercase">
-                    {perfModalItem.adType || 'ad'} ({perfModalItem.adDurationDays || 7} Days)
+                    {tierLabel} ({durationDays} Days)
                   </strong>
                 </div>
                 <div>
@@ -1347,23 +1358,23 @@ export default function SellerDashboard() {
                 <div>
                   <span className="text-slate-400 block text-[10px] uppercase">Activated</span>
                   <strong className="text-white">
-                    {(perfModalItem.adApprovedAt || (perfModalItem.adStatus === 'active' && perfModalItem.adRequestedAt)) ? new Date(perfModalItem.adApprovedAt || perfModalItem.adRequestedAt).toLocaleDateString() : 'Pending'}
+                    {activatedDate ? new Date(activatedDate).toLocaleDateString() : 'Pending'}
                   </strong>
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px] uppercase">Expires</span>
                   <strong className="text-white">
-                    {perfModalItem.adExpiresAt ? new Date(perfModalItem.adExpiresAt).toLocaleDateString() : 'Pending'}
+                    {expDate ? new Date(expDate).toLocaleDateString() : 'Pending'}
                   </strong>
                 </div>
                 <div className="col-span-2 pt-2 border-t border-slate-800 space-y-2">
                   {(() => {
-                    const totalAmt = Number(perfModalItem.adAmountNaira || 0);
-                    const totalDays = Math.max(1, Number(perfModalItem.adDurationDays || 7));
+                    const totalAmt = Number(promo?.amountPaid ?? perfModalItem.adAmountNaira ?? 0);
+                    const totalDays = durationDays;
                     const dailyRate = Math.round(totalAmt / totalDays);
                     const dayMs = 24 * 60 * 60 * 1000;
-                    const msRem = perfModalItem.adExpiresAt ? Math.max(0, new Date(perfModalItem.adExpiresAt).getTime() - Date.now()) : totalDays * dayMs;
-                    const remDays = perfModalItem.adStatus === 'pending' ? totalDays : Math.min(totalDays, Math.ceil(msRem / dayMs));
+                    const msRem = expDate ? Math.max(0, new Date(expDate).getTime() - Date.now()) : totalDays * dayMs;
+                    const remDays = statusLabel === 'pending' ? totalDays : Math.min(totalDays, Math.ceil(msRem / dayMs));
                     const usedDays = Math.max(0, totalDays - remDays);
                     const usedAmt = remDays === 0 ? totalAmt : Math.min(totalAmt, Math.round((usedDays / totalDays) * totalAmt));
                     const remAmt = Math.max(0, totalAmt - usedAmt);
