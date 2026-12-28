@@ -798,7 +798,8 @@ function AppContent() {
             <Routes>
               {/* PUBLIC ROUTES */}
               <Route path="/" element={<Home setCurrentPage={setCurrentPage} />} />
-              <Route path="/signup" element={<AuthScreen initialMode="signin" setCurrentPage={setCurrentPage} onLoginSuccess={handleAuthSuccess} onRegisterSuccess={handleAuthSuccess} />} />
+              <Route path="/signup" element={<AuthScreen key="signup" initialMode="signup" setCurrentPage={setCurrentPage} onLoginSuccess={handleAuthSuccess} onRegisterSuccess={handleAuthSuccess} />} />
+              <Route path="/login" element={<AuthScreen key="login" initialMode="signin" setCurrentPage={setCurrentPage} onLoginSuccess={handleAuthSuccess} onRegisterSuccess={handleAuthSuccess} />} />
               <Route path="/marketplace" element={<Marketplace setCurrentPage={setCurrentPage} items={globalItems} onTriggerCheckout={handleTriggerCheckout} onAddToCart={handleAddToCart} cartItems={cartItems} onViewCart={() => setCurrentPage('cart')} />} />
               <Route path="/product/:id" element={<ProductDetails items={globalItems} onAddToCart={handleAddToCart} onTriggerCheckout={handleTriggerCheckout} currentUser={currentUser} />} />
               <Route path="/cart" element={<CartSummaryPage cartItems={cartItems} setCartItems={setCartItems} setCurrentPage={setCurrentPage} setTransactions={setGlobalTransactions} onProceedToEscrow={() => { logAppActivity(currentUser, 'PROCEED_CART_TO_CHECKOUT', { itemsCount: cartItems.length }); setActiveTxPayload(null); setCurrentPage('escrow-checkout'); }} />} />
@@ -814,7 +815,7 @@ function AppContent() {
                 path="/dashboard"
                 element={
                   !currentUser ? (
-                    <Navigate to="/signup" replace />
+                    <Navigate to="/login" replace />
                   ) : isExecutive ? (
                     <CeoDashboard transactions={globalTransactions} items={globalItems} usersList={globalUsersList} userRole={userRole} onNavigate={setCurrentPage} />
                   ) : (
@@ -869,7 +870,7 @@ function AppContent() {
                 path="/admin-monitor"
                 element={
                   !currentUser ? (
-                    <Navigate to="/signup" replace />
+                    <Navigate to="/login" replace />
                   ) : isExecutive ? (
                     <AdminActivityMonitor onNavigate={setCurrentPage} />
                   ) : (
