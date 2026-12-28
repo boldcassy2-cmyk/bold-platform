@@ -1,3 +1,4 @@
+import CeoDisputeChatAudit from '../components/CeoDisputeChatAudit';
 import React, { useState, useEffect } from 'react';
 import CeoBlogManager from '../components/CeoBlogManager';
 import { db } from '../firebase';
@@ -506,6 +507,16 @@ export default function CeoDashboard({
             }`}
           >
             Blog Manager
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('dispute_chats')}
+            className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-2 ${
+              activeTab === 'dispute_chats' ? 'bg-rose-600 text-white shadow-lg' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Dispute Chats
           </button>
 
           <button
@@ -1052,6 +1063,7 @@ export default function CeoDashboard({
 
         {/* TAB 5: AD APPROVALS & LIVE PERFORMANCE MONITOR */}
         {activeTab === 'blog' && <CeoBlogManager />}
+        {activeTab === 'dispute_chats' && <CeoDisputeChatAudit />}
         {activeTab === 'ads' && (() => {
           const nowMs = Date.now();
           const enrichedAds = adCampaigns.map((entry) => {
