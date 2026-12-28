@@ -8,7 +8,7 @@ const INFO_CONTENT = {
     subtitle: "Nigeria's 2-in-1 High-Trust Hybrid Marketplace connecting verified businesses and independent sellers nationwide.",
     highlights: [
       { title: 'Verified Merchants (Escrow Protected)', desc: 'Shop confidently with CAC-vetted businesses. Your Naira stays safely locked in Bold Escrow until your item arrives as described.' },
-      { title: 'Solo Sellers & Services (Direct Connect)', desc: 'Discover local vendors, artisans, and service providers across Nigeria and deal directly via WhatsApp or phoneâ€”zero middleman markup.' },
+      { title: 'Solo Sellers & Services (Direct Connect)', desc: 'Discover local vendors, artisans, and service providers across Nigeria and deal directly via WhatsApp or phone—zero middleman markup.' },
       { title: 'Built for Nigerian Commerce', desc: 'Headquartered in Ikeja, Lagos, Bold.ng is engineered to eliminate "What I Ordered vs. What I Got" while helping small businesses scale.' }
     ],
     ctaLabel: 'Explore the Marketplace',
@@ -21,7 +21,7 @@ const INFO_CONTENT = {
     highlights: [
       { title: 'Bold Vendor Academy', desc: 'Step-by-step playbooks on product photography, Naira pricing strategies, Escrow fulfillment, and converting WhatsApp leads into repeat buyers.' },
       { title: 'Merchant Onboarding & Trust Ops', desc: 'We are building a lean, high-impact operations and verification team in Ikeja, Lagos. Send your CV and portfolio to careers@bold.ng.' },
-      { title: 'Campus & City Ambassadors', desc: 'Represent Bold.ng in Lagos, Abuja, Port Harcourt, and Ibadanâ€”help local vendors get verified and earn performance bonuses.' }
+      { title: 'Campus & City Ambassadors', desc: 'Represent Bold.ng in Lagos, Abuja, Port Harcourt, and Ibadan—help local vendors get verified and earn performance bonuses.' }
     ],
     ctaLabel: 'Create a Vendor Account',
     ctaPage: 'signup'
@@ -44,7 +44,7 @@ const INFO_CONTENT = {
     subtitle: 'Strict anti-scam standards and transparent rules protecting every buyer and seller on Bold.ng.',
     highlights: [
       { title: 'Zero-Tolerance Anti-Scam Enforcement', desc: 'Every Verified Merchant undergoes identity and business screening. Fraudulent listings or deceptive conduct result in permanent account bans.' },
-      { title: 'Clear Separation of Transaction Modes', desc: 'Escrow protection applies strictly to Verified Merchant checkouts processed on Bold.ng. Solo Seller deals happen directly between buyer and sellerâ€”always inspect items before paying cash.' },
+      { title: 'Clear Separation of Transaction Modes', desc: 'Escrow protection applies strictly to Verified Merchant checkouts processed on Bold.ng. Solo Seller deals happen directly between buyer and seller—always inspect items before paying cash.' },
       { title: 'Data Privacy & NDPR Compliance', desc: 'Your personal details, phone numbers, and transaction logs are encrypted and never sold to third-party brokers.' }
     ],
     ctaLabel: 'Learn About Bold Escrow',
@@ -91,7 +91,7 @@ const INFO_CONTENT = {
     title: 'Bold Escrow Secure',
     subtitle: 'How Bold.ng guarantees safe Naira payments from checkout to doorstep delivery.',
     highlights: [
-      { title: 'Step 1: Buyer Pays into Bold Escrow', desc: 'When you checkout with a Verified Merchant, your payment is held securely in Escrowâ€”not released immediately to the seller.' },
+      { title: 'Step 1: Buyer Pays into Bold Escrow', desc: 'When you checkout with a Verified Merchant, your payment is held securely in Escrow—not released immediately to the seller.' },
       { title: 'Step 2: Merchant Ships Your Order', desc: 'The merchant dispatches your item with clear tracking and delivery timelines.' },
       { title: 'Step 3: Confirm Delivery & Release Funds', desc: 'Once you receive and inspect your item, confirm delivery on Bold.ng to release funds to the merchant. If something is wrong, our dispute team steps in.' }
     ],

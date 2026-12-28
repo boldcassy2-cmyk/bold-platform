@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 
 export default function AffiliatePanel({ user, orders = [] }) {
   const [copied, setCopied] = useState(false);
@@ -133,7 +133,7 @@ export default function AffiliatePanel({ user, orders = [] }) {
                 <div>
                   <p className="font-bold text-white">{tx.title}</p>
                   <p className="text-[11px] text-slate-400">
-                    {tx.id} â€¢ {tx.status} ({tx.affiliateCommissionRate}% commission)
+                    {tx.id} • {tx.status} ({tx.affiliateCommissionRate}% commission)
                   </p>
                 </div>
                 <span className="font-black text-emerald-400">
