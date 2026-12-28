@@ -1,3 +1,4 @@
+import UnreadMessagesBadge from '../components/UnreadMessagesBadge';
 import SellerMessagesInbox from '../components/SellerMessagesInbox';
 import React, { useState, useEffect } from 'react';
 import { db, auth } from '../firebase';
@@ -567,11 +568,12 @@ export default function SellerDashboard() {
           <button
               type="button"
               onClick={() => setActiveTab('messages')}
-              className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+              className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer inline-flex items-center gap-2 ${
                 activeTab === 'messages' ? 'bg-[#FF5A00] text-white shadow-lg' : 'text-slate-400 hover:text-white'
               }`}
             >
-              Messages
+              <span>Messages</span>
+              <UnreadMessagesBadge isActive={activeTab === 'messages'} />
             </button>
           <button
               onClick={() => setActiveTab('settings')}

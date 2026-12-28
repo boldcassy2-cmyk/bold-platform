@@ -1,3 +1,4 @@
+import UnreadMessagesBadge from './UnreadMessagesBadge';
 import { MessageSquare } from 'lucide-react';
 import BuyerMessagesInbox from './BuyerMessagesInbox';
 import React, { useState, useEffect } from 'react';
@@ -118,7 +119,9 @@ export default function CustomerDashboard({ user, role, orders = [], userListing
             onClick={() => setActiveTab('messages')}
             className={`px-6 py-3 rounded-2xl font-bold text-sm transition-all flex items-center gap-2 shrink-0 cursor-pointer ${activeTab === 'messages' ? 'bg-[#FF5A00] text-white shadow-[0_0_15px_rgba(255,90,0,0.3)]' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}
           >
-            <MessageSquare size={16} /> Messages
+            <MessageSquare size={16} />
+            <span>Messages</span>
+            <UnreadMessagesBadge user={user} isActive={activeTab === 'messages'} />
           </button>
 
           {isMerchant && (
