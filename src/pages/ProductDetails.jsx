@@ -1,3 +1,4 @@
+import AdFlyerButton from '../components/AdFlyerButton';
 import { formatConditionLabel } from '../data/subcategorySpecs';
 import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -767,6 +768,20 @@ export default function ProductDetails({
                 >
                   Facebook
                 </button>
+                <AdFlyerButton
+                  product={product}
+                  sellerMeta={sellerContact}
+                  format="square"
+                  variant="pill"
+                  label="Feed Flyer"
+                />
+                <AdFlyerButton
+                  product={product}
+                  sellerMeta={sellerContact}
+                  format="status"
+                  variant="pill"
+                  label="Status Flyer"
+                />
               </div>
             </div>
           </div>
