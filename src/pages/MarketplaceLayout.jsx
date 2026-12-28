@@ -1,3 +1,4 @@
+import AdBannerSpotlight from '../components/AdBannerSpotlight';
 import { db } from '../firebase';
 import { doc, updateDoc, increment } from 'firebase/firestore';
 import React, { useState, useMemo , useEffect, useRef } from 'react';
@@ -444,6 +445,11 @@ export default function MarketplaceLayout({
               </span>
             )}
           </p>
+        </div>
+
+        {/* Live Ad & Escrow Spotlight Banner */}
+        <div className="mb-5">
+          <AdBannerSpotlight />
         </div>
 
         {/* WIDE, HIGH-VISIBILITY PREMIUM PRODUCT GRID */}
