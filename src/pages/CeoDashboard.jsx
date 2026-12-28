@@ -89,7 +89,7 @@ export default function CeoDashboard({
         console.error('Error listening to reports:', error);
         setLoadingReports(false);
       }
-    );
+    );
   const handleApproveAd = async (item) => {
     if (!item?.id) return;
     setActionBusyId(item.id);
@@ -310,7 +310,7 @@ export default function CeoDashboard({
     }
   };
 
-  const activeDeptObj = DEPARTMENTS.find((d) => d.id === selectedDepartment);
+  const activeDeptObj = DEPARTMENTS.find((d) => d.id === selectedDepartment);
   const handleApproveAd = async (item) => {
     if (!item?.id) return;
     setActionBusyId(item.id);
@@ -540,7 +540,7 @@ export default function CeoDashboard({
               <div className="space-y-3">
                 {transactions.map((tx) => {
                   const txKey = tx.docId || tx.id;
-                  const isBusy = actionBusyId === txKey;
+                  const isBusy = actionBusyId === txKey;
   const handleApproveAd = async (item) => {
     if (!item?.id) return;
     setActionBusyId(item.id);
@@ -720,7 +720,7 @@ export default function CeoDashboard({
               <div className="space-y-4">
                 {reports.map((report) => {
                   const status = report.status || 'Pending';
-                  const isBusy = actionBusyId === report.id;
+                  const isBusy = actionBusyId === report.id;
   const handleApproveAd = async (item) => {
     if (!item?.id) return;
     setActionBusyId(item.id);
@@ -978,7 +978,7 @@ export default function CeoDashboard({
                 {selectedDepartment === 'logistics' && (
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     {['Lagos Hub', 'Abuja Hub', 'Port Harcourt Hub'].map((hub) => {
-                      const hubItems = items.filter((i) => (i.location || '').toLowerCase().includes(hub.split(' ')[0].toLowerCase()));
+                      const hubItems = items.filter((i) => (i.location || '').toLowerCase().includes(hub.split(' ')[0].toLowerCase()));
   const handleApproveAd = async (item) => {
     if (!item?.id) return;
     setActionBusyId(item.id);
@@ -1055,11 +1055,14 @@ export default function CeoDashboard({
         {activeTab === 'ads' && (() => {
           const nowMs = Date.now();
           const enrichedAds = adCampaigns.map((entry) => {
-            const expMs = entry.adExpiresAt ? new Date(entry.adExpiresAt).getTime() : null;
-            const isExpired = entry.adStatus === 'active' && expMs && !Number.isNaN(expMs) && expMs <= nowMs;
-            const effectiveStatus = isExpired ? 'expired' : entry.adStatus;
-            const views = Number(entry.adViews || 0);
-            const clicks = Number(entry.adContactClicks || 0);
+            const promo = entry.promotionSettings;
+            const expDate = promo?.expiresAt || entry.adExpiresAt || null;
+            const expMs = expDate ? new Date(expDate).getTime() : null;
+            const isLive = Boolean(promo?.active) || entry.adStatus === 'active';
+            const isExpired = isLive && expMs && !Number.isNaN(expMs) && expMs <= nowMs;
+            const effectiveStatus = isExpired ? 'expired' : (isLive ? 'active' : entry.adStatus);
+            const views = Number(entry.views || 0) + Number(promo?.impressions ?? entry.adViews ?? 0);
+            const clicks = Number(entry.clicks || 0) + Number(promo?.clicks ?? entry.adContactClicks ?? 0);
             const ctr = views > 0 ? ((clicks / views) * 100).toFixed(1) : '0.0';
             return { ...entry, effectiveStatus, views, clicks, ctr };
           });
