@@ -1,3 +1,4 @@
+import AdFlyerButton from '../components/AdFlyerButton';
 import SellerKycVerification from '../components/SellerKycVerification';
 import UnreadMessagesBadge from '../components/UnreadMessagesBadge';
 import SellerMessagesInbox from '../components/SellerMessagesInbox';
@@ -219,6 +220,12 @@ export default function SellerDashboard() {
 
   // Private Admin-Only KYC Home Address (Stored in locked subcollection)
   const [privateHomeAddress, setPrivateHomeAddress] = useState('');
+  const [sellerVerification, setSellerVerification] = useState({
+    isVerified: false,
+    ninVerified: false,
+    cacVerified: false,
+    loaded: false
+  });
 
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsSavedMsg, setSettingsSavedMsg] = useState('');
@@ -260,6 +267,26 @@ export default function SellerDashboard() {
         sellerSnap.docs.forEach(d => itemsMap.set(d.id, { id: d.id, ...d.data() }));
         merchantSnap.docs.forEach(d => itemsMap.set(d.id, { id: d.id, ...d.data() }));
         setListings(Array.from(itemsMap.values()));
+
+        // Capture live NIN / CAC verification flags for flyer badges
+        if (userSnap.exists()) {
+          const uData = userSnap.data() || {};
+          const roleStr = String(uData.role || '').toLowerCase();
+          const ninV = Boolean(uData.ninVerified);
+          const cacV = Boolean(uData.cacVerified);
+          const kycSt = String(uData.kycStatus || '').toLowerCase();
+          setSellerVerification({
+            isVerified:
+              ninV ||
+              cacV ||
+              kycSt === 'verified' ||
+              kycSt === 'approved' ||
+              Boolean(uData.isVerified || uData.verified || roleStr === 'ceo'),
+            ninVerified: ninV,
+            cacVerified: cacV,
+            loaded: true
+          });
+        }
 
         // Populate public contact fields
         if (userSnap.exists() && userSnap.data().sellerProfile) {
@@ -629,7 +656,25 @@ export default function SellerDashboard() {
                                               <Trash2 size={14} /> Delete
                     </button>
                   </div>
-                                    {item.adStatus === 'pending' && (
+                  <div className="flex gap-2 mt-2">
+                    <AdFlyerButton
+                      product={item}
+                      sellerMeta={sellerVerification}
+                      format="square"
+                      variant="compact"
+                      label="Feed Flyer"
+                      className="flex-1"
+                    />
+                    <AdFlyerButton
+                      product={item}
+                      sellerMeta={sellerVerification}
+                      format="status"
+                      variant="compact"
+                      label="Status Flyer"
+                      className="flex-1"
+                    />
+                  </div>
+                  {item.adStatus === 'pending' && (
                     <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px] font-bold">
                       ⏳ Ad Pending Review ({item.adDurationDays}d • ₦{Number(item.adAmountNaira || 0).toLocaleString()})
                     </div>

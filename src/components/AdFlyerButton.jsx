@@ -90,15 +90,20 @@ function formatConditionText(raw) {
   return map[val] || val.replace(/[_-]+/g, ' ').toUpperCase();
 }
 
+function isValidImageUrl(val) {
+  return typeof val === 'string' && /^(https?:\/\/|\/|data:image\/|blob:)/i.test(val.trim());
+}
+
 function getProductImageUrl(product) {
   if (!product) return '';
-  if (typeof product.image === 'string' && product.image.trim()) return product.image.trim();
+  if (isValidImageUrl(product.image)) return product.image.trim();
+  if (isValidImageUrl(product.img)) return product.img.trim();
   if (Array.isArray(product.images) && product.images.length > 0) {
     const first = product.images[0];
-    if (typeof first === 'string' && first.trim()) return first.trim();
-    if (first && typeof first.url === 'string' && first.url.trim()) return first.url.trim();
+    if (isValidImageUrl(first)) return first.trim();
+    if (first && isValidImageUrl(first.url)) return first.url.trim();
   }
-  if (typeof product.thumbnail === 'string' && product.thumbnail.trim()) return product.thumbnail.trim();
+  if (isValidImageUrl(product.thumbnail)) return product.thumbnail.trim();
   return '';
 }
 
