@@ -152,7 +152,7 @@ export default function ProductDetails({
       if (cachedLoc) {
         location = cachedLoc;
       } else {
-        const res = await fetch('/api/viewer-geo');
+        const res = await fetch('/api/geo?mode=viewer');
         if (res.ok) {
           const geo = await res.json();
           if (geo?.location) {
