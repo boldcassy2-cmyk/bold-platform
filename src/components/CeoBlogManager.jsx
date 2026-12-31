@@ -208,21 +208,38 @@ export default function CeoBlogManager({ mode = 'blog' }) {
               <button
                 type="button"
                 onClick={() => {
-                  const today = new Date().toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' });
+                  const today = new Date().toLocaleDateString('en-NG', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                  });
                   setCategory('Press Releases');
-                  if (!title.trim()) {
-                    setTitle('FOR IMMEDIATE RELEASE: BOLD.NG Announces Major Marketplace Milestone in Nigeria');
-                  }
-                  if (!excerpt.trim()) {
-                    setExcerpt('Official corporate announcement from BOLD.NG (www.thebold.com.ng), Nigeria’s 2-in-1 hybrid marketplace with 3-Step Bold-Escrow protection.');
-                  }
-                  if (!content.trim() || window.confirm('Replace current content with the Press Release template?')) {
-                    setContent(
-`FOR IMMEDIATE RELEASE\n\nLAGOS, NIGERIA — ${today} — BOLD.NG (www.thebold.com.ng), Nigeria’s CAC-registered 2-in-1 hybrid retail and classifieds marketplace, today announced [insert key milestone, launch, or partnership].\n\n[Paragraph 2: Explain the problem being solved for Nigerian buyers and sellers and how this announcement improves trust, pricing transparency, or escrow safety.]\n\n"Our mission at BOLD.NG is to make buying and selling online across Nigeria 100% scam-free," said the Founder & CEO of BOLD.NG. "[Insert executive quote here.]"\n\nKey Highlights:\n• 3-Step Bold-Escrow protection holding buyer funds safely until delivery is confirmed\n• Verified merchant and solo seller storefronts across Nigeria\n• Direct nationwide access via www.thebold.com.ng\n\nAbout BOLD.NG\nBOLD.NG (www.thebold.com.ng) is a Nigerian online marketplace combining verified merchant retail with Escrow protection and direct classifieds.\n\nMedia Contact:\nBOLD.NG Communications Desk\nEmail: support@thebold.com.ng\nWebsite: https://www.thebold.com.ng`
-                    );
-                  }
+                  setTitle('FOR IMMEDIATE RELEASE: BOLD.NG Announces Major Marketplace Milestone in Nigeria');
+                  setExcerpt('Official corporate announcement from BOLD.NG (www.thebold.com.ng), Nigeria’s 2-in-1 hybrid marketplace with 3-Step Bold-Escrow protection.');
+                  setContent([
+                    'FOR IMMEDIATE RELEASE',
+                    '',
+                    'LAGOS, NIGERIA — ' + today + ' — BOLD.NG (www.thebold.com.ng), Nigeria’s CAC-registered 2-in-1 hybrid retail and classifieds marketplace, today announced [insert key milestone, launch, or partnership].',
+                    '',
+                    '[Paragraph 2: Explain the problem being solved for Nigerian buyers and sellers and how this announcement improves trust, pricing transparency, or escrow safety.]',
+                    '',
+                    '"Our mission at BOLD.NG is to make buying and selling online across Nigeria 100% scam-free," said the Founder & CEO of BOLD.NG. "[Insert executive quote here.]"',
+                    '',
+                    'Key Highlights:',
+                    '- 3-Step Bold-Escrow protection holding buyer funds safely until delivery is confirmed',
+                    '- Verified merchant and solo seller storefronts across Nigeria',
+                    '- Direct nationwide access via www.thebold.com.ng',
+                    '',
+                    'About BOLD.NG',
+                    'BOLD.NG (www.thebold.com.ng) is a Nigerian online marketplace combining verified merchant retail with Escrow protection and direct classifieds.',
+                    '',
+                    'Media Contact:',
+                    'BOLD.NG Communications Desk',
+                    'Email: support@thebold.com.ng',
+                    'Website: https://www.thebold.com.ng',
+                  ].join('\n'));
                 }}
-                className="mt-2 w-full px-3 py-1.5 rounded-lg bg-[#FF5A00]/15 hover:bg-[#FF5A00]/25 border border-[#FF5A00]/35 text-[#FF5A00] text-[11px] font-bold transition cursor-pointer"
+                className="mt-2 w-full px-3 py-2 rounded-lg bg-[#FF5A00] hover:bg-orange-600 text-white text-xs font-bold transition cursor-pointer"
               >
                 + Load Press Release Template
               </button>
