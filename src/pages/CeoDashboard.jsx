@@ -1292,6 +1292,45 @@ export default function CeoDashboard({
                         >
                           {item.effectiveStatus === 'active' || item.effectiveStatus === 'expired' ? 'Renew / Re-Activate' : 'Approve & Go Live'}
                         </button>
+                          <button
+                            type="button"
+                            disabled={actionBusyId === item.id}
+                            onClick={async () => {
+                              if (!item?.id) return;
+                              setActionBusyId(item.id);
+                              try {
+                                const isSpotlightActive = item.adStatus === 'active';
+                                const expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+                                await updateDoc(doc(db, 'products', item.id), isSpotlightActive
+                                  ? {
+                                      adStatus: 'paused',
+                                      isPromoted: false,
+                                      isPremium: false
+                                    }
+                                  : {
+                                      adStatus: 'active',
+                                      adType: 'sponsored',
+                                      boostWeight: 100,
+                                      adExpiresAt: item.adExpiresAt || expires,
+                                      promoTier: 'premium',
+                                      isPromoted: true,
+                                      isPremium: true
+                                    });
+                              } catch (err) {
+                                console.error('Spotlight toggle error:', err);
+                                alert('Could not update Spotlight status. Check Firestore permissions.');
+                              } finally {
+                                setActionBusyId(null);
+                              }
+                            }}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer disabled:opacity-50 ${
+                              item.adStatus === 'active'
+                                ? 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40'
+                                : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                            }`}
+                          >
+                            {item.adStatus === 'active' ? 'Remove Spotlight' : 'Pin to Spotlight'}
+                          </button>
                         <button
                           type="button"
                           disabled={actionBusyId === item.id}
