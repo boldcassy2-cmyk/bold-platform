@@ -19,6 +19,9 @@ function makeSlug(text) {
 export default function CeoBlogManager({ mode = 'blog' }) {
   const isPressMode = mode === 'press';
   const [posts, setPosts] = useState([]);
+  const visiblePosts = isPressMode
+    ? posts.filter((p) => p.category === 'Press Releases')
+    : posts.filter((p) => p.category !== 'Press Releases');
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -37,11 +40,8 @@ export default function CeoBlogManager({ mode = 'blog' }) {
     const unsub = onSnapshot(q, (snap) => {
       setPosts(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     });
-    const visiblePosts = isPressMode
-    ? posts.filter((p) => p.category === 'Press Releases')
-    : posts.filter((p) => p.category !== 'Press Releases');
 
-  return () => unsub();
+return () => unsub();
   }, []);
 
   const uploadToCloudinary = async (file, resourceType = 'image') => {
