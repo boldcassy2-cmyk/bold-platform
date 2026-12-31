@@ -28,6 +28,7 @@ function getYouTubeEmbedUrl(url) {
 
 export default function Blog() {
   const { slug } = useParams();
+  const isPressRoute = ['/press', '/newsroom'].includes(window.location.pathname.toLowerCase());
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState(() => {
@@ -247,15 +248,29 @@ export default function Blog() {
 
   return (
     <div className="min-h-screen bg-slate-50 pb-16">
-      <div className="bg-[#0B132B] text-white py-14 px-4">
-        <div className="max-w-6xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FF5A00]/20 text-orange-300 text-xs font-bold mb-3">
-            <BookOpen size={14} /> BOLD.NG JOURNAL
+      <div className="bg-[#0B132B] text-white py-14 px-4 border-b border-slate-800">
+        <div className="max-w-6xl mx-auto flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FF5A00]/20 text-orange-300 text-xs font-bold mb-3">
+              <BookOpen size={14} /> {isPressRoute ? 'BOLD.NG OFFICIAL NEWSROOM' : 'BOLD.NG JOURNAL'}
+            </div>
+            <h1 className="text-3xl md:text-5xl font-black">
+              {isPressRoute
+                ? 'Corporate Announcements &amp; Press Releases'
+                : 'Smart Buying, Safe Escrow &amp; Seller Growth'}
+            </h1>
+            <p className="text-slate-300 mt-3 max-w-2xl text-base md:text-lg">
+              {isPressRoute
+                ? 'Official statements, platform milestones, and media resources from BOLD.NG (www.thebold.com.ng). Media inquiries: support@thebold.com.ng'
+                : "Practical guides, scam-prevention tips, and product spotlights from Nigeria's escrow-protected marketplace."}
+            </p>
           </div>
-          <h1 className="text-3xl md:text-5xl font-black">Smart Buying, Safe Escrow &amp; Seller Growth</h1>
-          <p className="text-slate-300 mt-3 max-w-2xl text-base md:text-lg">
-            Practical guides, scam-prevention tips, and product spotlights from Nigeria&apos;s escrow-protected marketplace.
-          </p>
+          <Link
+            to={isPressRoute ? '/blog' : '/press'}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-sm font-bold text-orange-300 shrink-0"
+          >
+            {isPressRoute ? 'Visit BOLD.NG Blog' : 'Official Newsroom'} <ExternalLink size={15} />
+          </Link>
         </div>
       </div>
 
