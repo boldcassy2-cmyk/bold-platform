@@ -1,3 +1,4 @@
+import { Sparkles as AiSparklesIcon, Loader2 as AiLoaderIcon, Copy as AiCopyIcon, Check as AiCheckIcon } from 'lucide-react';
 import { getSpecFieldsForSubCategory, getConditionOptionsForCategory } from '../data/subcategorySpecs';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -155,6 +156,62 @@ export default function AddProduct({ currentUser }) {
   const [originalPrice, setOriginalPrice] = useState('');
   const [affiliateCommission, setAffiliateCommission] = useState(0);
   const [description, setDescription] = useState('');
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [seoKeywords, setSeoKeywords] = useState([]);
+  const [aiCaption, setAiCaption] = useState('');
+  const [aiSource, setAiSource] = useState('');
+  const [copiedCaption, setCopiedCaption] = useState(false);
+
+  const handleGenerateAiListing = async () => {
+    const queryText = (aiPrompt || title).trim();
+    if (!queryText) {
+      alert('Type a short product note first (e.g. "Redmi 17 6GB 256GB 7500mAh brand new").');
+      return;
+    }
+    setAiLoading(true);
+    try {
+      const resp = await fetch('/api/ai-listing-helper', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: queryText,
+          title,
+          category,
+          subCategory,
+          condition,
+          price,
+          location,
+          specs
+        })
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data?.error || 'AI generation failed');
+      }
+      if (data.title) setTitle(data.title);
+      if (data.description) setDescription(data.description);
+      if (Array.isArray(data.keywords)) setSeoKeywords(data.keywords);
+      if (data.socialCaption) setAiCaption(data.socialCaption);
+      setAiSource(data.source || 'gemini');
+    } catch (err) {
+      console.error('AI listing helper error:', err);
+      alert(err?.message || 'Could not generate listing right now. Please try again.');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleCopyAiCaption = async () => {
+    if (!aiCaption) return;
+    try {
+      await navigator.clipboard.writeText(aiCaption);
+      setCopiedCaption(true);
+      setTimeout(() => setCopiedCaption(false), 2000);
+    } catch {
+      alert(aiCaption);
+    }
+  };
   const [condition, setCondition] = useState('brand_new');
   const [location, setLocation] = useState('Lagos Hub');
   const MAX_IMAGES = 5;
@@ -456,6 +513,8 @@ export default function AddProduct({ currentUser }) {
         originalPrice: originalPrice ? Number(String(originalPrice).replace(/[^0-9.]/g, '')) : 0,
         affiliateCommission: safeCommission,
         description: description.trim(),
+        seoKeywords: seoKeywords,
+        tags: seoKeywords,
         category,
         subCategory,
         location: enforcedSellerType === 'solo' ? (location.trim() || sellerArea || 'Nigeria') : location,
@@ -483,6 +542,10 @@ export default function AddProduct({ currentUser }) {
       setOriginalPrice('');
       setAffiliateCommission(0);
       setDescription('');
+      setAiPrompt('');
+      setSeoKeywords([]);
+      setAiCaption('');
+      setAiSource('');
       setImageFiles([]);
       setVideoFile(null);
       setSpecs(INITIAL_SPECS);
@@ -604,6 +667,82 @@ export default function AddProduct({ currentUser }) {
               </span>
             </div>
           )}
+
+          {/* AI Listing Assistant */}
+          <div className="rounded-2xl border border-[#FF5A00]/30 bg-gradient-to-br from-[#0B132B] via-[#101C3B] to-[#1A130D] p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[#FF5A00]/20 text-[#FF5A00]">
+                  <AiSparklesIcon size={16} />
+                </span>
+                <div>
+                  <h3 className="text-sm font-black text-white">AI Listing Assistant</h3>
+                  <p className="text-[11px] text-slate-400">
+                    Auto-write SEO title, buyer-ready description, keywords &amp; ad caption in 1 click.
+                  </p>
+                </div>
+              </div>
+              {aiSource && (
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  {aiSource === 'gemini' ? 'Gemini AI Ready' : 'Smart Draft Ready'}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <input
+                type="text"
+                value={aiPrompt}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                placeholder="e.g. Redmi 17 6GB 256GB 7500mAh brand new sealed Lagos"
+                className="flex-1 bg-[#060B19] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5A00]"
+              />
+              <button
+                type="button"
+                onClick={handleGenerateAiListing}
+                disabled={aiLoading}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF5A00] hover:bg-[#e05000] text-white text-xs font-black uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+              >
+                {aiLoading ? <AiLoaderIcon size={15} className="animate-spin" /> : <AiSparklesIcon size={15} />}
+                {aiLoading ? 'Generating...' : 'Generate with AI'}
+              </button>
+            </div>
+
+            {seoKeywords.length > 0 && (
+              <div className="pt-1 space-y-1.5">
+                <p className="text-[11px] font-bold text-slate-300">SEO Keywords (auto-saved with listing):</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {seoKeywords.map((kw, idx) => (
+                    <span
+                      key={idx}
+                      className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/5 border border-white/10 text-orange-200"
+                    >
+                      {kw}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {aiCaption && (
+              <div className="pt-1 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-bold text-slate-300">WhatsApp / Facebook Caption:</p>
+                  <button
+                    type="button"
+                    onClick={handleCopyAiCaption}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    {copiedCaption ? <AiCheckIcon size={12} className="text-emerald-400" /> : <AiCopyIcon size={12} />}
+                    {copiedCaption ? 'Copied!' : 'Copy Caption'}
+                  </button>
+                </div>
+                <p className="text-xs text-slate-300 bg-[#060B19]/80 border border-slate-800 rounded-xl p-3 whitespace-pre-line">
+                  {aiCaption}
+                </p>
+              </div>
+            )}
+          </div>
 
           {/* Title & Price */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
