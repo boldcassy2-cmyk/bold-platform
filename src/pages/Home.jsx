@@ -252,7 +252,7 @@ export default function Home() {
               </button>
             </div>
 
-            <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-4 gap-y-7">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-3 sm:gap-x-4 gap-y-6 sm:gap-y-7">
               {spotlightAds.map((ad) => {
                 const coverImg = getCoverImage(ad);
                 const isSponsoredTier =
@@ -275,18 +275,18 @@ export default function Home() {
                       ) : (
                         <Package size={36} className="text-slate-300" />
                       )}
+                    </div>
+
+                    <div className="pt-2 space-y-1">
                       <span
-                        className={`absolute top-2 left-2 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${
+                        className={`inline-block text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
                           isSponsoredTier
-                            ? 'bg-[#FF5A00] text-white'
-                            : 'bg-[#0B132B] text-white'
+                            ? 'bg-orange-50 text-[#FF5A00] border border-orange-200/80'
+                            : 'bg-slate-100 text-slate-600 border border-slate-200'
                         }`}
                       >
                         {isSponsoredTier ? 'Sponsored' : 'Ad'}
                       </span>
-                    </div>
-
-                    <div className="pt-2.5 space-y-1">
                       <h3 className="text-sm font-bold text-[#0B132B] line-clamp-1 group-hover:text-[#FF5A00] transition-colors">
                         {ad.title}
                       </h3>
@@ -343,7 +343,7 @@ export default function Home() {
               No listings available yet. Click <strong>Post ad</strong> above to list your first item.
             </div>
           ) : (
-            <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-4 gap-y-7">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-3 sm:gap-x-4 gap-y-6 sm:gap-y-7">
               {latestItems.map((item) => {
                 const coverImg = getCoverImage(item);
                 return (
