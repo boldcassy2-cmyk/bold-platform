@@ -54,7 +54,7 @@ export default function AdBannerSpotlight() {
             return !expiresMs || expiresMs > now;
           })
           .sort((a, b) => Number(b.boostWeight || 0) - Number(a.boostWeight || 0))
-          .slice(0, 5);
+          .slice(0, 12);
 
         setSponsoredItems(active);
       },
