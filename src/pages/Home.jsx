@@ -277,9 +277,9 @@ export default function Home() {
                       )}
                     </div>
 
-                    <div className="pt-2 space-y-1">
+                    <div className="pt-3.5 space-y-1.5">
                       <span
-                        className={`block text-[9px] leading-none font-medium tracking-normal ${
+                        className={`block text-[9px] leading-none font-medium tracking-normal mb-0.5 ${
                           isSponsoredTier ? 'text-[#FF5A00]/80' : 'text-slate-400'
                         }`}
                       >

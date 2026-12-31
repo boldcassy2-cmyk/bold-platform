@@ -59,47 +59,33 @@ export default function ProductCard({ product }) {
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
 
-        {/* Top-Left Trust / Sponsored Badges */}
-        <div className="absolute left-1.5 top-1.5 sm:left-2.5 sm:top-2.5 flex flex-wrap gap-1">
-          {isActivelySponsored(product) && (
-            <span className="rounded-md sm:rounded-full bg-[#FF5A00] px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[10px] font-black uppercase tracking-wide text-white shadow-sm">
-              Ad
-            </span>
-          )}
-          {isMerchant ? (
-            <span className="rounded-md sm:rounded-full bg-[#0B132B]/90 px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[10px] font-bold uppercase tracking-wide text-white backdrop-blur-sm">
-              Escrow
-            </span>
-          ) : (
-            <span className="hidden sm:inline-block rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#0B132B] shadow-sm">
-              {product.sellerName || "Direct"}
-            </span>
-          )}
-          {fullVerifiedLabel && (
-            <span className="rounded-md sm:rounded-full bg-emerald-600/95 px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[10px] font-black uppercase tracking-wide text-white shadow-sm backdrop-blur-sm">
-              <span className="sm:hidden">Verified</span>
-              <span className="hidden sm:inline">{fullVerifiedLabel}</span>
-            </span>
-          )}
-        </div>
-
-        {/* Top-Right Discount or Condition Pill */}
-        {hasDiscount ? (
-          <span className="absolute right-1.5 top-1.5 sm:right-2.5 sm:top-2.5 rounded-md sm:rounded-full bg-[#FF5A00] px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[11px] font-black text-white shadow-sm">
-            -{discountPct}%
-          </span>
-        ) : (
-          conditionLabel && (
-            <span className="hidden sm:inline-block absolute right-2.5 top-2.5 rounded-full bg-[#0B132B]/80 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-sm">
-              {conditionLabel}
-            </span>
-          )
-        )}
       </Link>
 
       {/* Card Body */}
-      <div className="flex flex-1 flex-col justify-between p-2 sm:p-4">
+      <div className="flex flex-1 flex-col justify-between pt-3 px-2.5 pb-2.5 sm:p-4">
         <div>
+          {/* Clean micro-badges below image (zero photo obstruction) */}
+          <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[9px] leading-none font-semibold">
+            {isActivelySponsored(product) && (
+              <span className="text-[#FF5A00]/90 font-bold">Sponsored</span>
+            )}
+            {isMerchant ? (
+              <span className="text-[#0B132B]/75">Escrow</span>
+            ) : (
+              <span className="hidden sm:inline text-slate-500">{product.sellerName || "Direct"}</span>
+            )}
+            {fullVerifiedLabel && (
+              <span className="text-emerald-700">
+                <span className="sm:hidden">Verified</span>
+                <span className="hidden sm:inline">{fullVerifiedLabel}</span>
+              </span>
+            )}
+            {hasDiscount ? (
+              <span className="text-[#FF5A00] font-black">-{discountPct}%</span>
+            ) : (
+              conditionLabel && <span className="text-slate-500">{conditionLabel}</span>
+            )}
+          </div>
           {/* Brand & Location (compact on mobile) */}
           <div className="mb-0.5 sm:mb-1.5 flex items-center justify-between gap-1 text-[10px] sm:text-xs font-medium text-slate-500">
             <span className="truncate uppercase tracking-wider text-[#FF5A00] font-semibold">

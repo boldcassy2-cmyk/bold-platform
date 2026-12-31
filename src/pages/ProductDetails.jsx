@@ -1158,18 +1158,16 @@ export default function ProductDetails({
                       ) : (
                         <Package size={36} className="text-slate-300" />
                       )}
+                    </div>
+
+                    <div className="pt-3.5 px-3 pb-3 space-y-1.5 flex-1 flex flex-col justify-between">
                       <span
-                        className={`absolute top-2 left-2 text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-sm ${
-                          isSponsoredTier
-                            ? 'bg-[#FF5A00] text-white'
-                            : 'bg-[#0B132B] text-white'
+                        className={`block text-[9px] leading-none font-medium ${
+                          isSponsoredTier ? 'text-[#FF5A00]/80' : 'text-slate-400'
                         }`}
                       >
                         {isSponsoredTier ? 'Sponsored' : 'Ad'}
                       </span>
-                    </div>
-
-                    <div className="p-3 space-y-1 flex-1 flex flex-col justify-between">
                       <h3 className="text-xs sm:text-sm font-extrabold text-[#0B132B] line-clamp-2 group-hover:text-[#FF5A00] transition-colors">
                         {ad.title}
                       </h3>

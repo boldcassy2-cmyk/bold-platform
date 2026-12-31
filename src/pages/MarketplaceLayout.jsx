@@ -530,25 +530,29 @@ export default function MarketplaceLayout({
                         <Package size={44} className="text-slate-300" />
                       )}
 
-                      {isSponsoredTier && (
-                        <span className="absolute top-2.5 left-2.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-[#FF5A00] text-white shadow-sm">
-                          Sponsored
-                        </span>
-                      )}
-                      {isPromotedTier && (
-                        <span className="absolute top-2.5 left-2.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-[#0B132B] text-white shadow-sm">
-                          Ad
-                        </span>
-                      )}
-                      {!isSponsoredTier && !isPromotedTier && conditionText && (
-                        <span className="absolute top-2.5 left-2.5 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-white/90 text-[#0B132B] shadow-sm">
-                          {conditionText}
-                        </span>
-                      )}
                     </div>
 
                     {/* CLEAN TITLE, PRICE & LOCATION */}
-                    <div className="pt-3 space-y-1">
+                    <div className="pt-3.5 space-y-1.5">
+                      {(isSponsoredTier || isPromotedTier || conditionText) && (
+                        <div className="flex items-center gap-2 min-h-[12px]">
+                          {isSponsoredTier && (
+                            <span className="text-[9px] leading-none font-medium text-[#FF5A00]/80">
+                              Sponsored
+                            </span>
+                          )}
+                          {isPromotedTier && (
+                            <span className="text-[9px] leading-none font-medium text-slate-400">
+                              Ad
+                            </span>
+                          )}
+                          {!isSponsoredTier && !isPromotedTier && conditionText && (
+                            <span className="text-[9px] leading-none font-medium text-slate-500">
+                              {conditionText}
+                            </span>
+                          )}
+                        </div>
+                      )}
                       <h3
                         onClick={() => handleOpenProduct(item, itemId)}
                         className="text-sm font-bold text-[#0B132B] leading-snug line-clamp-2 min-h-[2.5rem] cursor-pointer group-hover:text-[#FF5A00] transition-colors"
