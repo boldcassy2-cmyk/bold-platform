@@ -279,10 +279,8 @@ export default function Home() {
 
                     <div className="pt-2 space-y-1">
                       <span
-                        className={`inline-block text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
-                          isSponsoredTier
-                            ? 'bg-orange-50 text-[#FF5A00] border border-orange-200/80'
-                            : 'bg-slate-100 text-slate-600 border border-slate-200'
+                        className={`block text-[9px] leading-none font-medium tracking-normal ${
+                          isSponsoredTier ? 'text-[#FF5A00]/80' : 'text-slate-400'
                         }`}
                       >
                         {isSponsoredTier ? 'Sponsored' : 'Ad'}
