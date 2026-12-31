@@ -347,7 +347,7 @@ export default function AddProduct({ currentUser }) {
     setVideoFile(file);
   };
 
-  const compressImageFile = (file, maxDimension = 1200, quality = 0.8) =>
+  const compressImageFile = (file, maxDimension = 1600, quality = 0.85) =>
     new Promise((resolve) => {
       if (!file || !file.type.startsWith('image/') || file.type === 'image/gif' || file.size < 180 * 1024) {
         resolve(file);
