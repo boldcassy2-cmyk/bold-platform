@@ -193,12 +193,12 @@ export default function AdBannerSpotlight() {
           <button
             type="button"
             onClick={() => handleGo(current, current.target)}
-            className="w-full md:w-[340px] lg:w-[420px] h-52 sm:h-60 md:h-56 rounded-2xl overflow-hidden border border-white/15 bg-[#060B19] shrink-0 flex items-center justify-center p-2 cursor-pointer group"
+            className="w-full md:w-[340px] lg:w-[420px] h-52 sm:h-60 md:h-56 rounded-2xl overflow-hidden border border-white/15 bg-[#060B19] shrink-0 block p-0 cursor-pointer group"
           >
             <img
               src={current.image}
               alt={current.title}
-              className="w-full h-full object-contain group-hover:scale-[1.03] transition-transform duration-300"
+              className="w-full h-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-300"
             />
           </button>
         ) : (
