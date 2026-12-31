@@ -188,25 +188,31 @@ export default function AdBannerSpotlight() {
       onMouseLeave={() => setIsPaused(false)}
       className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-[#FF5A00]/30 bg-gradient-to-br from-[#060B19] via-[#0D152D] to-[#1A120B] p-4 sm:p-6 shadow-2xl"
     >
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6">
-        <div className="flex items-start gap-3.5 sm:gap-5 min-w-0 flex-1">
-          {current.image ? (
+      <div className="flex flex-col md:flex-row items-stretch md:items-center gap-4 sm:gap-6">
+        {current.image ? (
+          <button
+            type="button"
+            onClick={() => handleGo(current, current.target)}
+            className="w-full md:w-[340px] lg:w-[420px] h-52 sm:h-60 md:h-56 rounded-2xl overflow-hidden border border-white/15 bg-[#060B19] shrink-0 flex items-center justify-center p-2 cursor-pointer group"
+          >
             <img
               src={current.image}
               alt={current.title}
-              className="w-20 h-20 sm:w-28 sm:h-28 rounded-2xl object-cover border border-white/10 shrink-0 bg-[#060B19]"
+              className="w-full h-full object-contain group-hover:scale-[1.03] transition-transform duration-300"
             />
-          ) : (
-            <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-2xl bg-[#FF5A00]/15 border border-[#FF5A00]/30 flex items-center justify-center shrink-0">
-              {current.id === 'seller_signup_promo' ? (
-                <Store size={28} className="text-[#FF5A00]" />
-              ) : (
-                <ShieldCheck size={28} className="text-[#FF5A00]" />
-              )}
-            </div>
-          )}
+          </button>
+        ) : (
+          <div className="w-16 h-16 sm:w-24 sm:h-24 rounded-2xl bg-[#FF5A00]/15 border border-[#FF5A00]/30 flex items-center justify-center shrink-0">
+            {current.id === 'seller_signup_promo' ? (
+              <Store size={32} className="text-[#FF5A00]" />
+            ) : (
+              <ShieldCheck size={32} className="text-[#FF5A00]" />
+            )}
+          </div>
+        )}
 
-          <div className="space-y-2 min-w-0">
+        <div className="flex-1 min-w-0 flex flex-col justify-between gap-4">
+          <div className="space-y-2.5 min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FF5A00] text-white text-[10px] font-black uppercase tracking-wider">
                 <Sparkles size={11} /> {current.badge}
@@ -216,14 +222,16 @@ export default function AdBannerSpotlight() {
               </span>
             </div>
 
-            <h2 className="text-base sm:text-xl font-black text-white leading-snug line-clamp-2">
+            <h2 className="text-base sm:text-xl lg:text-2xl font-black text-white leading-snug line-clamp-2">
               {current.title}
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed line-clamp-2">
               {current.subtitle}
             </p>
+          </div>
 
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => handleGo(current, current.target)}
@@ -242,42 +250,42 @@ export default function AdBannerSpotlight() {
                 </button>
               )}
             </div>
+
+            {slides.length > 1 && (
+              <div className="flex items-center gap-2 shrink-0 ml-auto">
+                <button
+                  type="button"
+                  onClick={() => setActiveIndex((prev) => (prev - 1 + slides.length) % slides.length)}
+                  aria-label="Previous featured ad"
+                  className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.15] border border-white/10 text-white flex items-center justify-center cursor-pointer"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <div className="flex items-center gap-1.5 px-1">
+                  {slides.map((s, idx) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setActiveIndex(idx)}
+                      aria-label={`Show slide ${idx + 1}`}
+                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                        idx === safeIndex ? 'w-5 bg-[#FF5A00]' : 'w-1.5 bg-white/30 hover:bg-white/60'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveIndex((prev) => (prev + 1) % slides.length)}
+                  aria-label="Next featured ad"
+                  className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.15] border border-white/10 text-white flex items-center justify-center cursor-pointer"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            )}
           </div>
         </div>
-
-        {slides.length > 1 && (
-          <div className="flex items-center gap-2 self-end md:self-center shrink-0">
-            <button
-              type="button"
-              onClick={() => setActiveIndex((prev) => (prev - 1 + slides.length) % slides.length)}
-              aria-label="Previous featured ad"
-              className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.15] border border-white/10 text-white flex items-center justify-center cursor-pointer"
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <div className="flex items-center gap-1.5 px-1">
-              {slides.map((s, idx) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setActiveIndex(idx)}
-                  aria-label={`Show slide ${idx + 1}`}
-                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                    idx === safeIndex ? 'w-5 bg-[#FF5A00]' : 'w-1.5 bg-white/30 hover:bg-white/60'
-                  }`}
-                />
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => setActiveIndex((prev) => (prev + 1) % slides.length)}
-              aria-label="Next featured ad"
-              className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.15] border border-white/10 text-white flex items-center justify-center cursor-pointer"
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
-        )}
       </div>
     </section>
   );
