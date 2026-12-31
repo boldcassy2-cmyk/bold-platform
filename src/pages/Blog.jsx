@@ -4,7 +4,7 @@ import { collection, doc, increment, onSnapshot, orderBy, query, updateDoc } fro
 import { db } from '../firebase';
 import { ArrowLeft, BookOpen, Calendar, ExternalLink, Eye, Film, Heart, Share2, Tag } from 'lucide-react';
 
-const CATEGORIES = ['All', 'Buying Guides', 'Safe Shopping', 'Seller Tips', 'BOLD.NG News'];
+const CATEGORIES = ['All', 'Buying Guides', 'Safe Shopping', 'Seller Tips', 'BOLD.NG News', 'Press Releases'];
 
 function getYouTubeEmbedUrl(url) {
   if (!url) return null;
@@ -30,7 +30,12 @@ export default function Blog() {
   const { slug } = useParams();
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [selectedCategory, setSelectedCategory] = useState(() => {
+    const path = window.location.pathname.toLowerCase();
+    if (path === '/press' || path === '/newsroom') return 'Press Releases';
+    const param = new URLSearchParams(window.location.search).get('category');
+    return param && CATEGORIES.includes(param) ? param : 'All';
+  });
   const [likedPosts, setLikedPosts] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('bold_liked_posts') || '{}');

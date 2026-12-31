@@ -807,6 +807,7 @@ function AppContent() {
               <Route path="/terms" element={<Terms />} />
               <Route path="/blog" element={<Blog />} />
               <Route path="/blog/:slug" element={<Blog />} />
+              <Route path="/press" element={<Blog key="press" />} />
           <Route path="/store/:slug" element={<Storefront items={globalItems} mode="merchant" />} />
           <Route path="/seller/:slug" element={<Storefront items={globalItems} mode="solo" />} />
 
