@@ -503,11 +503,21 @@ export default function CeoDashboard({
           </button>
           <button
             onClick={() => setActiveTab('blog')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
               activeTab === 'blog' ? 'bg-[#FF5A00] text-white shadow-lg' : 'text-slate-400 hover:text-white'
             }`}
           >
             Blog Manager
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('press')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+              activeTab === 'press' ? 'bg-[#FF5A00] text-white shadow-lg' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Press Releases
           </button>
 
           <button
@@ -1063,7 +1073,8 @@ export default function CeoDashboard({
         )}
 
         {/* TAB 5: AD APPROVALS & LIVE PERFORMANCE MONITOR */}
-        {activeTab === 'blog' && <CeoBlogManager />}
+        {activeTab === 'blog' && <CeoBlogManager key="blog" mode="blog" />}
+        {activeTab === 'press' && <CeoBlogManager key="press" mode="press" />}
         {activeTab === 'dispute_chats' && <CeoDisputeChatAudit />}
         {activeTab === 'ads' && (() => {
           const nowMs = Date.now();

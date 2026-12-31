@@ -16,7 +16,8 @@ function makeSlug(text) {
     .slice(0, 70);
 }
 
-export default function CeoBlogManager() {
+export default function CeoBlogManager({ mode = 'blog' }) {
+  const isPressMode = mode === 'press';
   const [posts, setPosts] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -24,7 +25,7 @@ export default function CeoBlogManager() {
   const [uploadingVideo, setUploadingVideo] = useState(false);
 
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('Buying Guides');
+  const [category, setCategory] = useState(isPressMode ? 'Press Releases' : 'Buying Guides');
   const [coverImage, setCoverImage] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
   const [excerpt, setExcerpt] = useState('');
@@ -36,7 +37,11 @@ export default function CeoBlogManager() {
     const unsub = onSnapshot(q, (snap) => {
       setPosts(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     });
-    return () => unsub();
+    const visiblePosts = isPressMode
+    ? posts.filter((p) => p.category === 'Press Releases')
+    : posts.filter((p) => p.category !== 'Press Releases');
+
+  return () => unsub();
   }, []);
 
   const uploadToCloudinary = async (file, resourceType = 'image') => {
@@ -87,7 +92,7 @@ export default function CeoBlogManager() {
   const resetForm = () => {
     setEditingId(null);
     setTitle('');
-    setCategory('Buying Guides');
+    setCategory(isPressMode ? 'Press Releases' : 'Buying Guides');
     setCoverImage('');
     setVideoUrl('');
     setExcerpt('');
@@ -138,7 +143,7 @@ export default function CeoBlogManager() {
           ...payload,
           createdAt: new Date().toISOString(),
         });
-        alert('Blog post published live to www.thebold.com.ng/blog!');
+        alert(isPressMode ? 'Press Release published live to www.thebold.com.ng/press!' : 'Blog post published live to www.thebold.com.ng/blog!');
       }
       resetForm();
     } catch (err) {
@@ -164,10 +169,10 @@ export default function CeoBlogManager() {
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-black text-white flex items-center gap-2">
             <PlusCircle size={18} className="text-[#FF5A00]" />
-            {editingId ? 'Edit Blog Article' : 'Write & Publish New Blog Article'}
+            {editingId ? (isPressMode ? 'Edit Press Release' : 'Edit Blog Article') : (isPressMode ? 'Write & Publish Official Press Release' : 'Write & Publish New Blog Article')}
           </h2>
           <a
-            href="/blog"
+            href={isPressMode ? "/press" : "/blog"}
             target="_blank"
             rel="noreferrer"
             className="text-xs font-bold text-orange-400 hover:text-orange-300 inline-flex items-center gap-1"
@@ -366,14 +371,14 @@ export default function CeoBlogManager() {
 
       <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-6">
         <h3 className="text-base font-black text-white flex items-center gap-2 mb-4">
-          <BookOpen size={17} className="text-[#FF5A00]" /> Published Articles ({posts.length})
+          <BookOpen size={17} className="text-[#FF5A00]" /> {isPressMode ? "Published Press Releases" : "Published Articles"} ({visiblePosts.length})
         </h3>
 
-        {posts.length === 0 ? (
+        {visiblePosts.length === 0 ? (
           <p className="text-sm text-slate-400">No articles yet. Publish your first post above!</p>
         ) : (
           <div className="divide-y divide-slate-800">
-            {posts.map((post) => (
+            {visiblePosts.map((post) => (
               <div key={post.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   {post.coverImage ? (
