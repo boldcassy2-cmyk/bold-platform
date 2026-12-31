@@ -177,73 +177,92 @@ return () => unsub();
             rel="noreferrer"
             className="text-xs font-bold text-orange-400 hover:text-orange-300 inline-flex items-center gap-1"
           >
-            View Public Blog <ExternalLink size={13} />
+            {isPressMode ? 'View Public Newsroom' : 'View Public Blog'} <ExternalLink size={13} />
           </a>
         </div>
 
         <form onSubmit={handleSave} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="md:col-span-2">
-              <label className="block text-xs font-bold text-slate-400 mb-1">Article Title *</label>
+              <label className="block text-xs font-bold text-slate-400 mb-1">
+                {isPressMode ? 'Press Release Headline *' : 'Article Title *'}
+              </label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., 5 Things to Check Before Buying a UK-Used Laptop in Nigeria"
+                placeholder={
+                  isPressMode
+                    ? 'e.g., FOR IMMEDIATE RELEASE: BOLD.NG Launches 3-Step Bold-Escrow Protection'
+                    : 'e.g., 5 Things to Check Before Buying a UK-Used Laptop in Nigeria'
+                }
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm"
                 required
               />
             </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-400 mb-1">Category</label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm"
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => {
-                  const today = new Date().toLocaleDateString('en-NG', {
-                    day: 'numeric',
-                    month: 'long',
-                    year: 'numeric',
-                  });
-                  setCategory('Press Releases');
-                  setTitle('FOR IMMEDIATE RELEASE: BOLD.NG Announces Major Marketplace Milestone in Nigeria');
-                  setExcerpt('Official corporate announcement from BOLD.NG (www.thebold.com.ng), Nigeria’s 2-in-1 hybrid marketplace with 3-Step Bold-Escrow protection.');
-                  setContent([
-                    'FOR IMMEDIATE RELEASE',
-                    '',
-                    'LAGOS, NIGERIA — ' + today + ' — BOLD.NG (www.thebold.com.ng), Nigeria’s CAC-registered 2-in-1 hybrid retail and classifieds marketplace, today announced [insert key milestone, launch, or partnership].',
-                    '',
-                    '[Paragraph 2: Explain the problem being solved for Nigerian buyers and sellers and how this announcement improves trust, pricing transparency, or escrow safety.]',
-                    '',
-                    '"Our mission at BOLD.NG is to make buying and selling online across Nigeria 100% scam-free," said the Founder & CEO of BOLD.NG. "[Insert executive quote here.]"',
-                    '',
-                    'Key Highlights:',
-                    '- 3-Step Bold-Escrow protection holding buyer funds safely until delivery is confirmed',
-                    '- Verified merchant and solo seller storefronts across Nigeria',
-                    '- Direct nationwide access via www.thebold.com.ng',
-                    '',
-                    'About BOLD.NG',
-                    'BOLD.NG (www.thebold.com.ng) is a Nigerian online marketplace combining verified merchant retail with Escrow protection and direct classifieds.',
-                    '',
-                    'Media Contact:',
-                    'BOLD.NG Communications Desk',
-                    'Email: support@thebold.com.ng',
-                    'Website: https://www.thebold.com.ng',
-                  ].join('\n'));
-                }}
-                className="mt-2 w-full px-3 py-2 rounded-lg bg-[#FF5A00] hover:bg-orange-600 text-white text-xs font-bold transition cursor-pointer"
-              >
-                + Load Press Release Template
-              </button>
-            </div>
+
+            {isPressMode ? (
+              <div className="flex flex-col justify-between">
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 mb-1">Distribution Channel</label>
+                  <div className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-orange-500/40 text-orange-300 text-xs font-bold">
+                    Official Newsroom (/press)
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const today = new Date().toLocaleDateString('en-NG', {
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                    });
+                    setCategory('Press Releases');
+                    setTitle('FOR IMMEDIATE RELEASE: BOLD.NG Announces Major Marketplace Milestone in Nigeria');
+                    setExcerpt('Official corporate announcement from BOLD.NG (www.thebold.com.ng), Nigeria\u2019s 2-in-1 hybrid marketplace with 3-Step Bold-Escrow protection.');
+                    setContent([
+                      'FOR IMMEDIATE RELEASE',
+                      '',
+                      'LAGOS, NIGERIA \u2014 ' + today + ' \u2014 BOLD.NG (www.thebold.com.ng), Nigeria\u2019s CAC-registered 2-in-1 hybrid retail and classifieds marketplace, today announced [insert key milestone, launch, or partnership].',
+                      '',
+                      '[Paragraph 2: Explain the problem being solved for Nigerian buyers and sellers and how this announcement improves trust, pricing transparency, or escrow safety.]',
+                      '',
+                      '"Our mission at BOLD.NG is to make buying and selling online across Nigeria 100% scam-free," said the Founder & CEO of BOLD.NG. "[Insert executive quote here.]"',
+                      '',
+                      'Key Highlights:',
+                      '- 3-Step Bold-Escrow protection holding buyer funds safely until delivery is confirmed',
+                      '- Verified merchant and solo seller storefronts across Nigeria',
+                      '- Direct nationwide access via www.thebold.com.ng',
+                      '',
+                      'About BOLD.NG',
+                      'BOLD.NG (www.thebold.com.ng) is a Nigerian online marketplace combining verified merchant retail with Escrow protection and direct classifieds.',
+                      '',
+                      'Media Contact:',
+                      'BOLD.NG Communications Desk',
+                      'Email: support@thebold.com.ng',
+                      'Website: https://www.thebold.com.ng',
+                      'Newsroom: https://www.thebold.com.ng/press',
+                    ].join('\n'));
+                  }}
+                  className="mt-2 w-full px-3 py-2 rounded-lg bg-[#FF5A00] hover:bg-orange-600 text-white text-xs font-bold transition cursor-pointer"
+                >
+                  + Load Press Release Template
+                </button>
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs font-bold text-slate-400 mb-1">Category</label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm"
+                >
+                  {CATEGORIES.filter((c) => c !== 'Press Releases').map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           {/* COVER IMAGE UPLOAD + URL */}
@@ -251,7 +270,8 @@ return () => unsub();
             <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                  <ImageIcon size={14} className="text-[#FF5A00]" /> Cover Photo (Upload or URL)
+                  <ImageIcon size={14} className="text-[#FF5A00]" />
+                  {isPressMode ? 'Press Banner / Cover Photo' : 'Cover Photo (Upload or URL)'}
                 </label>
                 <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-[#FF5A00] hover:bg-orange-600 text-white text-xs font-bold inline-flex items-center gap-1.5">
                   <UploadCloud size={13} />
@@ -294,7 +314,8 @@ return () => unsub();
             <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                  <Film size={14} className="text-[#FF5A00]" /> Video (Upload MP4 or YouTube URL)
+                  <Film size={14} className="text-[#FF5A00]" />
+                  {isPressMode ? 'Official Video Statement (optional)' : 'Video (Upload MP4 or YouTube URL)'}
                 </label>
                 <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold inline-flex items-center gap-1.5">
                   <UploadCloud size={13} />
@@ -330,36 +351,50 @@ return () => unsub();
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className={`grid grid-cols-1 ${isPressMode ? '' : 'md:grid-cols-2'} gap-4`}>
+            {!isPressMode && (
+              <div>
+                <label className="block text-xs font-bold text-slate-400 mb-1">Featured Product Link (optional)</label>
+                <input
+                  type="url"
+                  value={productUrl}
+                  onChange={(e) => setProductUrl(e.target.value)}
+                  placeholder="https://www.thebold.com.ng/product/..."
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm"
+                />
+              </div>
+            )}
             <div>
-              <label className="block text-xs font-bold text-slate-400 mb-1">Featured Product Link (optional)</label>
-              <input
-                type="url"
-                value={productUrl}
-                onChange={(e) => setProductUrl(e.target.value)}
-                placeholder="https://www.thebold.com.ng/product/..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-400 mb-1">Short Summary / Excerpt (optional)</label>
+              <label className="block text-xs font-bold text-slate-400 mb-1">
+                {isPressMode ? 'Official Summary / Sub-headline (optional)' : 'Short Summary / Excerpt (optional)'}
+              </label>
               <input
                 type="text"
                 value={excerpt}
                 onChange={(e) => setExcerpt(e.target.value)}
-                placeholder="1-2 sentence hook shown on the blog feed..."
+                placeholder={
+                  isPressMode
+                    ? '1-2 sentence official summary shown on the /press newsroom feed...'
+                    : '1-2 sentence hook shown on the blog feed...'
+                }
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-400 mb-1">Full Article Body *</label>
+            <label className="block text-xs font-bold text-slate-400 mb-1">
+              {isPressMode ? 'Official Press Release Body *' : 'Full Article Body *'}
+            </label>
             <textarea
-              rows={8}
+              rows={isPressMode ? 12 : 8}
               value={content}
               onChange={(e) => setContent(e.target.value)}
-              placeholder="Write your article here. Use blank lines to separate paragraphs..."
+              placeholder={
+                isPressMode
+                  ? 'FOR IMMEDIATE RELEASE — LAGOS, NIGERIA — Write your official announcement here...'
+                  : 'Write your article here. Use blank lines to separate paragraphs...'
+              }
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm"
               required
             />
@@ -369,9 +404,13 @@ return () => unsub();
             <button
               type="submit"
               disabled={saving || uploadingImage || uploadingVideo}
-              className="px-5 py-2.5 rounded-xl bg-[#FF5A00] hover:bg-orange-600 text-white font-bold text-sm disabled:opacity-50"
+              className="px-5 py-2.5 rounded-xl bg-[#FF5A00] hover:bg-orange-600 text-white font-bold text-sm disabled:opacity-50 cursor-pointer"
             >
-              {saving ? 'Saving...' : editingId ? 'Update Article' : 'Publish to Blog'}
+              {saving
+                ? 'Publishing...'
+                : editingId
+                  ? (isPressMode ? 'Update Press Release' : 'Update Article')
+                  : (isPressMode ? 'Publish Official Press Release' : 'Publish to Blog')}
             </button>
             {editingId && (
               <button
